@@ -40,7 +40,7 @@ try:
 
     headers = {
         "apikey": SUPABASE_KEY,
-        "Authorization": f"Bearer {SUPABASE_KEY}"
+    
     }
 
     response = requests.get(
