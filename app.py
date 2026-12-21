@@ -44,7 +44,7 @@ try:
     }
 
     response = requests.get(
-        f"{SUPABASE_URL.rstrip('/').removesuffix('/rest/v1')}/rest/v1/catalog_overview",,
+        f"{SUPABASE_URL}/rest/v1/catalog_overview",
         headers=headers,
         params={"select": "*", "order": "brand.asc"},
         timeout=20
