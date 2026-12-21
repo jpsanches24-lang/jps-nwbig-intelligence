@@ -50,8 +50,8 @@ try:
         timeout=20
     )
     if response.status_code != 200:
-    st.error(f"Supabase respondeu: {response.status_code} - {response.text}")
-    st.stop()
+        st.error(f"Supabase respondeu: {response.status_code} - {response.text}")
+        st.stop()
     watches = response.json()
 
 except Exception as e:
