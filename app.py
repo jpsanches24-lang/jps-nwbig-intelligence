@@ -53,7 +53,7 @@ try:
     watches = response.json()
 
 except Exception as e:
-    st.error("Não foi possível conectar ao catálogo.")
+    st.error(f"Erro de conexão: {e}")
     st.caption("Verifique as credenciais e as configurações do Supabase.")
     st.stop()
 
