@@ -69,6 +69,7 @@ sources, sources_error = fetch_table("evidence_sources", order="captured_at.desc
 watch_evidence_links, links_error = fetch_table("watch_evidence_links", order="created_at.desc")
 assessments, assessments_error = fetch_table("factory_assessments", order="assessed_at.desc")
 observation_relationships, relationships_error = fetch_table("observation_relationships", order="created_at.desc")
+evidence_source_relationships, source_relationships_error = fetch_table("evidence_source_relationships", order="created_at.desc")
 genuine_prices, prices_error = fetch_table("genuine_market_prices", order="observed_at.desc")
 
 watch_by_id = {w.get("watch_id"): w for w in watches}
@@ -226,6 +227,21 @@ with tab_compare:
             st.dataframe(matrix_rows, use_container_width=True, hide_index=True)
             st.markdown("**Critério de confiança editorial**")
             st.caption("Baixa: relatos isolados, comunitários ou atribuição não verificada. Média: múltiplos relatos coerentes de origens realmente distintas, com referência e componente identificados. Alta: evidência técnica/documental verificável e corroborada de forma independente. A confiança não é calculada automaticamente enquanto as fontes não forem auditadas.")
+            st.markdown("**Relações editoriais entre fontes**")
+            if source_relationships_error:
+                st.warning(f"Não foi possível carregar relações entre fontes: {source_relationships_error}")
+            else:
+                source_ids_for_watch = {item.get("evidence_source_id") for item in observations if item.get("factory_model_version_id") in {v.get("id") for v in matching_versions} and item.get("evidence_source_id")}
+                source_ids_for_watch.update(link.get("evidence_source_id") for link in links_by_watch.get(selected_watch.get("watch_id"), []) if link.get("evidence_source_id"))
+                related_source_edges = [rel for rel in evidence_source_relationships if rel.get("source_id") in source_ids_for_watch or rel.get("related_source_id") in source_ids_for_watch]
+                if not related_source_edges:
+                    st.caption("Nenhuma relação de duplicidade, republicação ou independência foi revisada para estas fontes. A independência permanece não confirmada.")
+                else:
+                    for rel in related_source_edges:
+                        source_a = source_by_id.get(rel.get("source_id"), {})
+                        source_b = source_by_id.get(rel.get("related_source_id"), {})
+                        st.write(f"**{source_a.get('title', 'Fonte A')}** ↔ **{source_b.get('title', 'Fonte B')}**")
+                        st.caption(f"Relação: {rel.get('relationship_type')} · Revisão: {rel.get('review_status')} · {rel.get('rationale') or 'Sem justificativa editorial.'}")
             st.markdown("**Detalhamento por componente**")
             for component_key, component_label in component_matrix:
                 with st.expander(component_label):
