@@ -108,8 +108,8 @@ m2.metric("Fábricas cadastradas", len(factories))
 m3.metric("Versões relacionadas", len(versions))
 m4.metric("Observações com evidência", len(observations))
 
-tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources = st.tabs([
-    "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências"
+tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenance = st.tabs([
+    "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas"
 ])
 
 with tab_catalog:
@@ -312,6 +312,82 @@ with tab_sources:
                 for link in reference_links:
                     watch = watch_by_id.get(link.get("watch_id"), {})
                     st.markdown(f"- Referência: **{watch.get('brand', '')} {watch.get('model', '')} ({watch.get('reference', 'não informada')})** · {link.get('link_status', 'needs_review')}")
+
+with tab_provenance:
+    st.subheader("Procedência, histórico e alertas")
+    st.caption("Este painel separa rótulos usados pela comunidade de identidades comprovadas. Alertas indicam lacunas documentais, não provam fraude.")
+
+    alert_rows = []
+    for version in versions:
+        factory = factory_by_id.get(version.get("factory_id"), {})
+        watch = watch_by_id.get(version.get("watch_id"), {})
+        version_obs = [o for o in observations if o.get("factory_model_version_id") == version.get("id")]
+        linked_sources = {o.get("evidence_source_id") for o in version_obs if o.get("evidence_source_id")}
+        identity = factory.get("identity_confidence", "unverified")
+        if identity in ("unverified", "disputed"):
+            alert_rows.append({
+                "Nível": "Atenção",
+                "Referência": watch.get("reference", "não informada"),
+                "Fábrica reportada": factory.get("name", "não identificada"),
+                "Alerta": "Identidade/procedência não verificada",
+                "Detalhe": "O nome aparece nas fontes, mas não há confirmação independente."
+            })
+        if version.get("status") == "unknown":
+            alert_rows.append({
+                "Nível": "Atenção",
+                "Referência": watch.get("reference", "não informada"),
+                "Fábrica reportada": factory.get("name", "não identificada"),
+                "Alerta": "Versão ou situação atual desconhecida",
+                "Detalhe": "Não há confirmação documental de lote, versão atual ou continuidade de produção."
+            })
+        if len(linked_sources) < 2:
+            alert_rows.append({
+                "Nível": "Informativo",
+                "Referência": watch.get("reference", "não informada"),
+                "Fábrica reportada": factory.get("name", "não identificada"),
+                "Alerta": "Base documental limitada",
+                "Detalhe": f"Apenas {len(linked_sources)} fonte(s) distinta(s) vinculada(s) às observações desta versão."
+            })
+
+    if alert_rows:
+        st.dataframe(alert_rows, use_container_width=True, hide_index=True)
+    else:
+        st.success("Nenhum alerta documental foi identificado pelas regras atuais.")
+
+    st.markdown("### Histórico de observações")
+    history_rows = []
+    for obs in observations:
+        version = version_by_id.get(obs.get("factory_model_version_id"), {})
+        factory = factory_by_id.get(version.get("factory_id"), {})
+        watch = watch_by_id.get(version.get("watch_id"), {})
+        source = source_by_id.get(obs.get("evidence_source_id"), {})
+        history_rows.append({
+            "Data registrada": obs.get("recorded_at"),
+            "Referência": watch.get("reference", "não informada"),
+            "Fábrica reportada": factory.get("name", "não identificada"),
+            "Categoria": obs.get("category"),
+            "Sentimento": obs.get("sentiment"),
+            "Nível da evidência": obs.get("evidence_level"),
+            "Observação": obs.get("claim"),
+            "Fonte": source.get("title", "fonte não localizada"),
+            "URL": source.get("url")
+        })
+    if history_rows:
+        st.dataframe(history_rows, use_container_width=True, hide_index=True)
+    else:
+        st.info("Ainda não há observações para compor o histórico.")
+
+    st.markdown("### Verificação de fontes e atribuições")
+    st.write("Uma fonte pode mencionar uma fábrica sem comprovar que a unidade analisada foi produzida por ela. Por isso, o sistema mantém separadas a atribuição comunitária, a identidade da fábrica e a evidência técnica.")
+    for factory in factories:
+        factory_versions = [v for v in versions if v.get("factory_id") == factory.get("id")]
+        with st.expander(f"{factory.get('name')} · identidade: {factory.get('identity_confidence', 'unverified')}"):
+            st.write(factory.get("notes") or "Sem nota de procedência.")
+            if not factory_versions:
+                st.caption("Nenhuma referência vinculada.")
+            for version in factory_versions:
+                watch = watch_by_id.get(version.get("watch_id"), {})
+                st.markdown(f"- **{watch.get('brand', '')} {watch.get('model', '')} ({watch.get('reference', '')})** · versão: {version.get('version_label') or 'não informada'} · estado: {version.get('status', 'unknown')}")
 
 st.divider()
 st.caption("JPS NWBIG Intelligence · Pesquisa independente · Avaliações sujeitas a evidências e atualização")
