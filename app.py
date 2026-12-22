@@ -205,7 +205,7 @@ with tab_compare:
         st.caption(f"Referência genuína: {selected_watch.get('reference')}")
         if matching_versions:
             st.markdown("#### Matriz comparativa por componente")
-            st.caption("A matriz mostra a quantidade de observações cadastradas por fábrica e componente. Mais relatos não significam melhor qualidade; ausência de registros não é evidência de defeito.")
+            st.caption("Resumo editorial dos relatos cadastrados por fábrica. Sentimento descreve o teor do relato, não comprova qualidade. Fontes da mesma comunidade ou discussão não são automaticamente independentes.")
             component_matrix = [("case", "Caixa"), ("dial", "Mostrador"), ("bezel", "Bezel"), ("crystal", "Cristal"), ("bracelet", "Pulseira"), ("movement", "Movimento")]
             matrix_rows = []
             for component_key, component_label in component_matrix:
@@ -213,10 +213,37 @@ with tab_compare:
                 for matrix_version in matching_versions:
                     matrix_factory = factory_by_id.get(matrix_version.get("factory_id"), {})
                     factory_label = matrix_factory.get("name") or "Fábrica não identificada"
-                    count = sum(1 for item in observations if item.get("factory_model_version_id") == matrix_version.get("id") and item.get("category") == component_key)
-                    row[factory_label] = count if count else "—"
+                    component_items = [item for item in observations if item.get("factory_model_version_id") == matrix_version.get("id") and item.get("category") == component_key]
+                    positive = sum(1 for item in component_items if item.get("sentiment") == "positive")
+                    negative = sum(1 for item in component_items if item.get("sentiment") == "negative")
+                    mixed = sum(1 for item in component_items if item.get("sentiment") == "mixed")
+                    neutral = sum(1 for item in component_items if item.get("sentiment") == "neutral" or not item.get("sentiment"))
+                    origins = {source_origin(source_by_id.get(item.get("evidence_source_id"), {})) for item in component_items}
+                    origins.discard(None)
+                    summary = "Sem registros" if not component_items else f"+{positive} / -{negative} / ±{mixed} / neutros {neutral}; {len(component_items)} relatos; {len(origins)} origem(ns)"
+                    row[factory_label] = summary
                 matrix_rows.append(row)
             st.dataframe(matrix_rows, use_container_width=True, hide_index=True)
+            st.markdown("**Critério de confiança editorial**")
+            st.caption("Baixa: relatos isolados, comunitários ou atribuição não verificada. Média: múltiplos relatos coerentes de origens realmente distintas, com referência e componente identificados. Alta: evidência técnica/documental verificável e corroborada de forma independente. A confiança não é calculada automaticamente enquanto as fontes não forem auditadas.")
+            st.markdown("**Detalhamento por componente**")
+            for component_key, component_label in component_matrix:
+                with st.expander(component_label):
+                    found = False
+                    for matrix_version in matching_versions:
+                        matrix_factory = factory_by_id.get(matrix_version.get("factory_id"), {})
+                        component_items = [item for item in observations if item.get("factory_model_version_id") == matrix_version.get("id") and item.get("category") == component_key]
+                        if component_items:
+                            found = True
+                            st.markdown(f"**{matrix_factory.get('name', 'Fábrica não identificada')}**")
+                            for item in component_items:
+                                src = source_by_id.get(item.get("evidence_source_id"), {})
+                                st.write(item.get("claim") or "Observação sem descrição.")
+                                st.caption(f"Sentimento: {item.get('sentiment', 'não informado')} · Nível: {item.get('evidence_level', 'não informado')} · Fonte: {src.get('title', 'não identificada')}")
+                                if src.get("url"):
+                                    st.markdown(f"[Abrir fonte]({src['url']})")
+                    if not found:
+                        st.caption("Nenhuma observação cadastrada para este componente.")
 
         linked_evidence = links_by_watch.get(selected_watch.get("watch_id"), [])
         st.markdown("#### Evidências vinculadas diretamente à referência")
