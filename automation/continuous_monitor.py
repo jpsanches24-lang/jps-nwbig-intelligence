@@ -69,7 +69,9 @@ def main():
     stats = {"targets": 0, "entries": 0, "sources": 0, "links": 0, "duplicates": 0, "clean": 0, "errors": 0}
     errors = []
 
-    targets = rest_get("monitoring_targets", {"select": "id,watch_id,feed_url,feed_label,source_type,poll_interval_minutes,last_checked_at,watch_references(reference,brand,model)", "enabled": "eq.true", "limit": "500"})
+    targets = rest_get("monitoring_targets", {"select": "id,watch_id,feed_url,feed_label,source_type,poll_interval_minutes,last_checked_at", "enabled": "eq.true", "limit": "500"})
+    watch_rows = rest_get("watch_references", {"select": "id,reference", "limit": "2000"})
+    references_by_id = {row["id"]: row.get("reference") for row in watch_rows}
     for target in targets:
         try:
             last = target.get("last_checked_at")
@@ -83,8 +85,10 @@ def main():
             feed = feedparser.parse(target["feed_url"])
             if getattr(feed, "bozo", False) and not feed.entries:
                 raise RuntimeError("Feed inválido ou indisponível")
-            reference = (target.get("watch_references") or {}).get("reference")
+            reference = references_by_id.get(target["watch_id"])
             watch_id = target["watch_id"]
+            if not reference:
+                raise RuntimeError("Referência do catálogo não localizada para este alvo")
 
             for entry in feed.entries[:100]:
                 stats["entries"] += 1
@@ -117,12 +121,29 @@ def main():
                 existing = rest_get("evidence_sources", {"select": "id", "url": f"eq.{url}", "limit": "1"})
                 if existing:
                     stats["duplicates"] += 1
+                    existing_source_id = existing[0]["id"]
+                    existing_link = rest_get("watch_evidence_links", {
+                        "select": "id", "watch_id": f"eq.{watch_id}",
+                        "evidence_source_id": f"eq.{existing_source_id}", "limit": "1"
+                    })
+                    if not existing_link:
+                        rest_post("watch_evidence_links", {
+                            "watch_id": watch_id,
+                            "evidence_source_id": existing_source_id,
+                            "relevance_note": "Fonte preexistente associada automaticamente após correspondência exata de referência; pendente de revisão editorial.",
+                            "link_status": "needs_review"
+                        })
+                        stats["links"] += 1
+                        discovery_status = "linked_needs_review"
+                        detail = "Fonte já existia; vínculo pendente de revisão foi criado."
+                    else:
+                        discovery_status = "duplicate"
+                        detail = "URL e vínculo já cadastrados; nenhum registro duplicado foi criado."
                     rest_post("monitoring_discoveries", {
                         "run_id": run_id, "target_id": target["id"], "watch_id": watch_id,
-                        "evidence_source_id": existing[0]["id"], "title": title,
+                        "evidence_source_id": existing_source_id, "title": title,
                         "discovered_url": url, "published_at": published_at,
-                        "discovery_status": "duplicate",
-                        "detail": "URL já cadastrada; nenhuma nova fonte ou vínculo foi criado."
+                        "discovery_status": discovery_status, "detail": detail
                     })
                     continue
 
