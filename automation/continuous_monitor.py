@@ -8,7 +8,14 @@ from urllib.parse import urlparse
 import feedparser
 import requests
 
-SUPABASE_URL = os.environ["SUPABASE_URL"].rstrip("/")
+SUPABASE_URL = os.environ["SUPABASE_URL"].strip().rstrip("/")
+# Accept a project host with or without https://, and tolerate a pasted REST URL.
+if not SUPABASE_URL.startswith(("https://", "http://")):
+    SUPABASE_URL = "https://" + SUPABASE_URL
+SUPABASE_URL = re.sub(r"/rest/v1/?$", "", SUPABASE_URL, flags=re.I).rstrip("/")
+parsed_supabase_url = urlparse(SUPABASE_URL)
+if parsed_supabase_url.scheme not in ("https", "http") or not parsed_supabase_url.netloc:
+    raise ValueError("SUPABASE_URL inválida: informe https://<project-ref>.supabase.co")
 SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
 REST = f"{SUPABASE_URL}/rest/v1"
 # Supabase's newer sb_secret_* keys are API gateway secrets, not JWTs.
