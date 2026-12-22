@@ -229,6 +229,31 @@ with tab_compare:
                     if factory.get("identity_confidence") in ("unverified", "disputed") or version.get("status") == "unknown":
                         st.info("Identificação comunitária não verificada. O nome da fábrica e a versão são rótulos reportados nas fontes, não comprovação independente de procedência ou produção atual.")
                     st.write(f"**Observações registradas:** {len(version_observations)}")
+
+                    st.markdown("**Linha do tempo documentada**")
+                    first_seen = version.get("first_seen_at")
+                    last_seen = version.get("last_seen_at")
+                    if first_seen or last_seen:
+                        st.caption(f"Primeiro registro informado: {first_seen or 'não documentado'} · Último registro informado: {last_seen or 'não documentado'}")
+                    else:
+                        st.caption("Datas de primeira e última aparição ainda não foram documentadas.")
+                    timeline_items = []
+                    for obs in version_observations:
+                        src = source_by_id.get(obs.get("evidence_source_id"), {})
+                        event_date = obs.get("observed_at") or src.get("published_at")
+                        timeline_items.append({
+                            "Data do evento": event_date or "Data não confirmada",
+                            "Categoria": obs.get("category") or "não informada",
+                            "Observação": obs.get("claim") or "",
+                            "Fonte": src.get("title") or "Fonte sem título",
+                            "URL": src.get("url") or "",
+                        })
+                    timeline_items.sort(key=lambda item: item["Data do evento"] if item["Data do evento"] != "Data não confirmada" else "9999", reverse=True)
+                    if timeline_items:
+                        st.dataframe(timeline_items, use_container_width=True, hide_index=True)
+                    else:
+                        st.info("Ainda não há eventos documentados para esta versão.")
+
                     if version_scores:
                         eligible_scores = []
                         withheld_scores = []
