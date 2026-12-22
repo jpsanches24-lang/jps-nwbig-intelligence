@@ -225,7 +225,9 @@ with tab_compare:
                 version_scores = [a for a in assessments if a.get("factory_model_version_id") == version.get("id")]
                 with st.container(border=True):
                     st.subheader(factory.get("name", "Fábrica não identificada"))
-                    st.caption(f"Versão: {version.get('version_label') or 'não informada'} · Estado: {version.get('status', 'unknown')}")
+                    st.caption(f"Versão: {version.get('version_label') or 'não informada'} · Estado: {version.get('status', 'unknown')} · Identidade: {factory.get('identity_confidence', 'unverified')}")
+                    if factory.get("identity_confidence") in ("unverified", "disputed") or version.get("status") == "unknown":
+                        st.info("Identificação comunitária não verificada. O nome da fábrica e a versão são rótulos reportados nas fontes, não comprovação independente de procedência ou produção atual.")
                     st.write(f"**Observações registradas:** {len(version_observations)}")
                     if version_scores:
                         eligible_scores = []
