@@ -133,7 +133,7 @@ FROM (
     ('Sea-Dweller 126600 — VSF individual QC, June 4 2026',
      'https://www.reddit.com/r/RepTimeQC/comments/1tx1h3i/sea_dweller_43mm_126600_vsf_necotime/',
      'Individual QC post dated June 4, 2026. Author identifies VSF 126600 with VS3235. Comments discuss red text, markers, date, bezel, SELs and timegrapher. One sample; factory and movement attribution are user-reported.')
-) AS s(title, source_url, community, notes)
+) AS s(title, source_url, notes)
 WHERE NOT EXISTS (
   SELECT 1 FROM public.evidence_sources e WHERE e.url = s.source_url
 );
