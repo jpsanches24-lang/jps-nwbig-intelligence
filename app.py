@@ -1,6 +1,7 @@
-
 import streamlit as st
 import requests
+from collections import defaultdict
+from urllib.parse import urlparse
 
 st.set_page_config(
     page_title="JPS NWBIG Intelligence",
@@ -10,147 +11,280 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-.stApp {
-    background: #101114;
-    color: #f2f2f2;
-}
-h1, h2, h3 {
-    color: #e8e8e8;
-}
-.watch-card {
+.stApp { background: #101114; color: #f2f2f2; }
+h1, h2, h3 { color: #e8e8e8; }
+[data-testid="stMetric"] {
     background: #1b1d22;
-    padding: 18px;
     border: 1px solid #33363d;
-    border-radius: 12px;
-    margin-bottom: 12px;
-}
-.small {
-    color: #a5a7ad;
-    font-size: 13px;
+    padding: 12px;
+    border-radius: 10px;
 }
 </style>
 """, unsafe_allow_html=True)
 
 st.title("JPS NWBIG INTELLIGENCE")
-st.caption("Independent Watch Research Platform")
+st.caption("Independent watch research · Reference-level evidence · Genuine market context")
 
 try:
     SUPABASE_URL = st.secrets["SUPABASE_URL"].replace("/rest/v1", "").rstrip("/")
     SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
-
-    headers = {
-        "apikey": SUPABASE_KEY,
-    
-    }
-
-    response = requests.get(
-        f"{SUPABASE_URL}/rest/v1/catalog_overview",
-        headers=headers,
-        params={"select": "*", "order": "brand.asc"},
-        timeout=20
-    )
-    if response.status_code != 200:
-        st.error(f"Supabase respondeu: {response.status_code} - {response.text}")
-        st.stop()
-    watches = response.json()
-
-except Exception as e:
-    st.error(f"Erro de conexão: {e}")
-    st.caption("Verifique as credenciais e as configurações do Supabase.")
+except Exception:
+    st.error("Credenciais do Supabase não encontradas. Configure SUPABASE_URL e SUPABASE_KEY nos Secrets.")
     st.stop()
 
-if not watches:
-    st.warning("Nenhum relógio cadastrado.")
+BASE_URL = f"{SUPABASE_URL}/rest/v1"
+HEADERS = {
+    "apikey": SUPABASE_KEY,
+    "Authorization": f"Bearer {SUPABASE_KEY}",
+    "Accept-Profile": "public",
+}
+
+def fetch_table(table, select="*", order=None, limit=1000):
+    params = {"select": select, "limit": limit}
+    if order:
+        params["order"] = order
+    try:
+        response = requests.get(
+            f"{BASE_URL}/{table}",
+            headers=HEADERS,
+            params=params,
+            timeout=25,
+        )
+        if response.status_code != 200:
+            return [], f"{response.status_code}: {response.text[:300]}"
+        return response.json(), None
+    except requests.RequestException as exc:
+        return [], str(exc)
+
+watches, catalog_error = fetch_table("catalog_overview", order="brand.asc,model.asc")
+if catalog_error:
+    st.error(f"Não foi possível carregar o catálogo: {catalog_error}")
     st.stop()
 
-brands = sorted(set(w["brand"] for w in watches))
+factories, factories_error = fetch_table("factories", order="name.asc")
+aliases, aliases_error = fetch_table("factory_aliases", order="alias.asc")
+versions, versions_error = fetch_table("factory_model_versions", order="created_at.desc")
+observations, observations_error = fetch_table("factory_observations", order="recorded_at.desc")
+sources, sources_error = fetch_table("evidence_sources", order="captured_at.desc")
+assessments, assessments_error = fetch_table("factory_assessments", order="assessed_at.desc")
+genuine_prices, prices_error = fetch_table("genuine_market_prices", order="observed_at.desc")
 
-col1, col2 = st.columns([2, 1])
+watch_by_id = {w.get("watch_id"): w for w in watches}
+factory_by_id = {f.get("id"): f for f in factories}
+version_by_id = {v.get("id"): v for v in versions}
+source_by_id = {s.get("id"): s for s in sources}
+aliases_by_factory = defaultdict(list)
+for alias in aliases:
+    aliases_by_factory[alias.get("factory_id")].append(alias)
 
-with col1:
-    search = st.text_input(
-        "Pesquisar relógio ou referência",
-        placeholder="Ex.: Submariner, Nautilus, 126610LN"
-    )
+def source_origin(source):
+    origin = (source or {}).get("author_or_community")
+    if origin:
+        return str(origin).strip().casefold()
+    url = (source or {}).get("url")
+    if url:
+        try:
+            return urlparse(url).netloc.casefold().removeprefix("www.")
+        except Exception:
+            return None
+    return None
 
-with col2:
-    selected_brand = st.selectbox(
-        "Marca",
-        ["Todas"] + brands
-    )
+def category_evidence_gate(version_id, category):
+    relevant = [obs for obs in observations if obs.get("factory_model_version_id") == version_id and obs.get("category") == category]
+    linked_sources = [source_by_id.get(obs.get("evidence_source_id"), {}) for obs in relevant]
+    origins = {source_origin(src) for src in linked_sources if source_origin(src)}
+    firsthand = any(obs.get("evidence_level") in ("firsthand", "documented_test") for obs in relevant)
+    return len(relevant) >= 3 and len(origins) >= 2 and firsthand, len(relevant), len(origins), firsthand
 
-filtered = watches
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Referências no catálogo", len(watches))
+m2.metric("Fábricas cadastradas", len(factories))
+m3.metric("Versões relacionadas", len(versions))
+m4.metric("Observações com evidência", len(observations))
 
-if selected_brand != "Todas":
-    filtered = [
-        w for w in filtered
-        if w["brand"] == selected_brand
-    ]
+tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources = st.tabs([
+    "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências"
+])
 
-if search:
-    term = search.lower()
-    filtered = [
-        w for w in filtered
-        if term in (w.get("model") or "").lower()
-        or term in (w.get("reference") or "").lower()
-        or term in (w.get("brand") or "").lower()
-    ]
+with tab_catalog:
+    st.subheader("Catálogo de relógios")
+    c1, c2 = st.columns([2, 1])
+    with c1:
+        search = st.text_input("Pesquisar marca, modelo ou referência", placeholder="Ex.: Submariner, Nautilus, 126610LN", key="catalog_search")
+    with c2:
+        brand_options = ["Todas"] + sorted({w.get("brand", "") for w in watches if w.get("brand")})
+        selected_brand = st.selectbox("Marca", brand_options)
+    filtered = watches
+    if selected_brand != "Todas":
+        filtered = [w for w in filtered if w.get("brand") == selected_brand]
+    if search:
+        term = search.casefold()
+        filtered = [w for w in filtered if term in " ".join(str(w.get(k) or "") for k in ("brand", "model", "reference")).casefold()]
+    st.caption(f"{len(filtered)} referências encontradas")
+    for watch in filtered:
+        with st.container(border=True):
+            left, right = st.columns([1, 2])
+            with left:
+                if watch.get("primary_image"):
+                    st.image(watch["primary_image"], use_container_width=True)
+                else:
+                    st.markdown("### ⌚")
+                    st.caption("Imagem ainda não cadastrada")
+            with right:
+                st.subheader(watch.get("model") or "Modelo sem nome")
+                st.caption(watch.get("brand") or "")
+                st.write(f"**Referência:** {watch.get('reference') or 'Não informada'}")
+                if watch.get("movement"):
+                    st.write(f"**Movimento:** {watch['movement']}")
+                if watch.get("diameter_mm") is not None:
+                    st.write(f"**Diâmetro:** {watch['diameter_mm']} mm")
+                if watch.get("release_year"):
+                    st.write(f"**Ano:** {watch['release_year']}")
+                st.caption(f"Classificação NWBIG: {watch.get('nwbig_status') or 'Não avaliado'}")
+                with st.expander("Detalhes"):
+                    st.write(watch.get("description") or "Descrição em preparação.")
+                    if watch.get("collection"):
+                        st.write(f"**Coleção:** {watch['collection']}")
+
+with tab_factories:
+    st.subheader("Diretório de fábricas")
+    st.info("Os nomes e avaliações só serão exibidos quando houver registros e fontes. Nenhuma classificação é presumida.")
+    if factories_error or versions_error or aliases_error:
+        st.warning(f"Falha ao consultar dados: {factories_error or versions_error or aliases_error}")
+    elif not factories:
+        st.warning("Ainda não há fábricas cadastradas. A estrutura está pronta para receber dados documentados.")
+    else:
+        for factory in factories:
+            related = [v for v in versions if v.get("factory_id") == factory.get("id")]
+            with st.expander(f"{factory.get('name', 'Fábrica')} · {len(related)} referência(s)/versão(ões)"):
+                st.write(f"**Situação:** {factory.get('status', 'unknown')}")
+                st.write(f"**Confiança na identidade:** {factory.get('identity_confidence', 'unverified')}")
+                if factory.get("notes"):
+                    st.write(factory["notes"])
+                factory_aliases = aliases_by_factory.get(factory.get("id"), [])
+                if factory_aliases:
+                    st.write("**Aliases registrados:**")
+                    for alias in factory_aliases:
+                        details = " · confiança: " + str(alias.get("confidence", "unverified"))
+                        if alias.get("source_name"):
+                            details += " · fonte: " + str(alias.get("source_name"))
+                        st.markdown("- " + str(alias.get("alias")) + details)
+                else:
+                    st.caption("Nenhum alias documentado.")
+                if related:
+                    for version in related:
+                        watch = watch_by_id.get(version.get("watch_id"), {})
+                        st.markdown(
+                            f"- **{watch.get('brand', 'Marca?')} {watch.get('model', '')}** "
+                            f"({watch.get('reference', 'referência?')}) — "
+                            f"versão: {version.get('version_label') or 'não informada'}; "
+                            f"estado: {version.get('status', 'unknown')}"
+                        )
+
+with tab_compare:
+    st.subheader("Comparação por referência exata")
+    if not watches:
+        st.info("Cadastre referências no catálogo para habilitar a comparação.")
+    else:
+        labels = {
+            f"{w.get('brand', '')} · {w.get('model', '')} · {w.get('reference', '')}": w
+            for w in watches
+        }
+        selected_label = st.selectbox("Selecione a referência", list(labels))
+        selected_watch = labels[selected_label]
+        matching_versions = [v for v in versions if v.get("watch_id") == selected_watch.get("watch_id")]
+        st.markdown(f"### {selected_watch.get('brand')} {selected_watch.get('model')}")
+        st.caption(f"Referência genuína: {selected_watch.get('reference')}")
+        if not matching_versions:
+            st.warning("Ainda não existem versões de fábricas documentadas para esta referência. Não há base para declarar uma vencedora.")
+        else:
+            for version in matching_versions:
+                factory = factory_by_id.get(version.get("factory_id"), {})
+                version_observations = [o for o in observations if o.get("factory_model_version_id") == version.get("id")]
+                version_scores = [a for a in assessments if a.get("factory_model_version_id") == version.get("id")]
+                with st.container(border=True):
+                    st.subheader(factory.get("name", "Fábrica não identificada"))
+                    st.caption(f"Versão: {version.get('version_label') or 'não informada'} · Estado: {version.get('status', 'unknown')}")
+                    st.write(f"**Observações registradas:** {len(version_observations)}")
+                    if version_scores:
+                        eligible_scores = []
+                        withheld_scores = []
+                        for assessment in version_scores:
+                            eligible, count, origin_count, has_firsthand = category_evidence_gate(version.get("id"), assessment.get("category"))
+                            if eligible:
+                                eligible_scores.append({
+                                    "Categoria": assessment.get("category"),
+                                    "Nota": assessment.get("score"),
+                                    "Confiança": assessment.get("confidence"),
+                                    "Evidências observadas": count,
+                                    "Origens distintas": origin_count,
+                                    "Avaliado em": assessment.get("assessed_at"),
+                                })
+                            else:
+                                withheld_scores.append(
+                                    str(assessment.get("category")) + ": " + str(count) + "/3 evidências, "
+                                    + str(origin_count) + "/2 origens, firsthand/teste documentado: "
+                                    + ("sim" if has_firsthand else "não")
+                                )
+                        if eligible_scores:
+                            st.markdown("**Avaliações que passaram pelo critério mínimo de evidência**")
+                            st.dataframe(eligible_scores, use_container_width=True, hide_index=True)
+                        if withheld_scores:
+                            st.warning("Avaliação não exibida como resultado comparativo: o mínimo de evidência não foi atingido.\n\n" + "\n".join("- " + item for item in withheld_scores))
+                    else:
+                        st.caption("Sem notas técnicas registradas.")
+                    for obs in version_observations:
+                        src = source_by_id.get(obs.get("evidence_source_id"), {})
+                        st.markdown(f"- **{obs.get('category')} · {obs.get('sentiment')}** — {obs.get('claim')}")
+                        if src.get("url"):
+                            st.markdown(f"  Fonte: [{src.get('title') or src.get('source_name') or 'Abrir fonte'}]({src['url']})")
+                        elif src.get("title"):
+                            st.caption(f"Fonte: {src['title']}")
+
+with tab_genuine:
+    st.subheader("Preço de referência do relógio genuíno")
+    st.caption("Valores observados em fontes identificadas. Preço pedido, preço de venda e preço oficial são categorias distintas.")
+    if prices_error:
+        st.warning(f"Não foi possível consultar preços: {prices_error}")
+    elif not genuine_prices:
+        st.info("Ainda não há preços cadastrados. Nenhum valor estimado será inventado.")
+    else:
+        price_rows = []
+        for p in genuine_prices:
+            watch = watch_by_id.get(p.get("watch_id"), {})
+            price_rows.append({
+                "Marca": watch.get("brand", ""),
+                "Modelo": watch.get("model", ""),
+                "Referência": watch.get("reference", ""),
+                "Valor": p.get("price"),
+                "Moeda": p.get("currency"),
+                "Tipo": p.get("price_type"),
+                "Condição": p.get("condition"),
+                "Região": p.get("market_region"),
+                "Data observada": p.get("observed_at"),
+                "Fonte": p.get("source_name"),
+                "Link": p.get("source_url"),
+            })
+        st.dataframe(price_rows, use_container_width=True, hide_index=True)
+        st.caption("Conversões cambiais não são gravadas como preço original; serão exibidas apenas quando houver taxa e data de referência confiáveis.")
+
+with tab_sources:
+    st.subheader("Biblioteca de evidências")
+    if sources_error or observations_error:
+        st.warning(f"Falha ao consultar evidências: {sources_error or observations_error}")
+    elif not sources:
+        st.info("Nenhuma fonte cadastrada ainda.")
+    else:
+        for source in sources:
+            with st.container(border=True):
+                st.markdown(f"**{source.get('title', 'Fonte sem título')}**")
+                st.caption(f"{source.get('source_type', 'other')} · {source.get('reliability_level', 'unassessed')} · Publicado: {source.get('published_at') or 'data não informada'}")
+                if source.get("author_or_community"):
+                    st.write(f"Comunidade/autor: {source['author_or_community']}")
+                if source.get("url"):
+                    st.markdown(f"[Abrir fonte original]({source['url']})")
+                related = [o for o in observations if o.get("evidence_source_id") == source.get("id")]
+                st.caption(f"{len(related)} observação(ões) vinculada(s)")
 
 st.divider()
-
-st.markdown(
-    f"**CATÁLOGO** · {len(filtered)} referências"
-)
-
-for watch in filtered:
-    with st.container(border=True):
-        left, right = st.columns([1, 2])
-
-        with left:
-            if watch.get("primary_image"):
-                st.image(
-                    watch["primary_image"],
-                    use_container_width=True
-                )
-            else:
-                st.markdown("### ⌚")
-                st.caption("Imagem em preparação")
-
-        with right:
-            st.subheader(watch["model"])
-            st.caption(watch["brand"])
-
-            st.write(f"**Referência:** {watch['reference']}")
-
-            if watch.get("movement"):
-                st.write(f"**Movimento:** {watch['movement']}")
-
-            if watch.get("diameter_mm"):
-                st.write(
-                    f"**Diâmetro:** {watch['diameter_mm']} mm"
-                )
-
-            if watch.get("release_year"):
-                st.write(
-                    f"**Ano:** {watch['release_year']}"
-                )
-
-            st.caption(
-                f"Status NWBIG: {watch.get('nwbig_status', 'unverified')}"
-            )
-
-            with st.expander("Ver detalhes"):
-                if watch.get("collection"):
-                    st.write(
-                        f"**Coleção:** {watch['collection']}"
-                    )
-
-                st.write(
-                    watch.get("description")
-                    or "Descrição em preparação."
-                )
-
-st.divider()
-st.caption(
-    "JPS NWBIG Intelligence · Independent research · Version 1.0"
-)
+st.caption("JPS NWBIG Intelligence · Pesquisa independente · Avaliações sujeitas a evidências e atualização")
