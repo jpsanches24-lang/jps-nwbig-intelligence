@@ -293,17 +293,33 @@ with tab_genuine:
 
 with tab_sources:
     st.subheader("Biblioteca de evidências")
-    if sources_error or observations_error:
-        st.warning(f"Falha ao consultar evidências: {sources_error or observations_error}")
+    st.caption("Fontes comunitárias são material de pesquisa, não autenticação nem comprovação independente de procedência.")
+    if sources_error or observations_error or links_error:
+        st.warning(f"Falha ao consultar evidências: {sources_error or observations_error or links_error}")
     elif not sources:
         st.info("Nenhuma fonte cadastrada ainda.")
     else:
-        for source in sources:
+        source_types = ["Todos"] + sorted({s.get("source_type", "other") for s in sources})
+        reliability_types = ["Todos"] + sorted({s.get("reliability_level", "unassessed") for s in sources})
+        fc1, fc2 = st.columns(2)
+        with fc1:
+            selected_source_type = st.selectbox("Tipo de fonte", source_types, key="evidence_type_filter")
+        with fc2:
+            selected_reliability = st.selectbox("Confiabilidade cadastrada", reliability_types, key="evidence_reliability_filter")
+        filtered_sources = sources
+        if selected_source_type != "Todos":
+            filtered_sources = [s for s in filtered_sources if s.get("source_type", "other") == selected_source_type]
+        if selected_reliability != "Todos":
+            filtered_sources = [s for s in filtered_sources if s.get("reliability_level", "unassessed") == selected_reliability]
+        st.caption(f"Exibindo {len(filtered_sources)} de {len(sources)} fontes cadastradas.")
+        for source in filtered_sources:
             with st.container(border=True):
                 st.markdown(f"**{source.get('title', 'Fonte sem título')}**")
-                st.caption(f"{source.get('source_type', 'other')} · {source.get('reliability_level', 'unassessed')} · Publicado: {source.get('published_at') or 'data não informada'}")
+                st.caption(f"{source.get('source_type', 'other')} · Confiabilidade cadastrada: {source.get('reliability_level', 'unassessed')} · Publicado: {source.get('published_at') or 'data não informada'}")
                 if source.get("author_or_community"):
                     st.write(f"Comunidade/autor: {source['author_or_community']}")
+                if source.get("notes"):
+                    st.write(source["notes"])
                 if source.get("url"):
                     st.markdown(f"[Abrir fonte original]({source['url']})")
                 related = [o for o in observations if o.get("evidence_source_id") == source.get("id")]
@@ -311,7 +327,7 @@ with tab_sources:
                 st.caption(f"{len(related)} observação(ões) de fábrica · {len(reference_links)} vínculo(s) direto(s) com referência(s)")
                 for link in reference_links:
                     watch = watch_by_id.get(link.get("watch_id"), {})
-                    st.markdown(f"- Referência: **{watch.get('brand', '')} {watch.get('model', '')} ({watch.get('reference', 'não informada')})** · {link.get('link_status', 'needs_review')}")
+                    st.markdown(f"- Referência: **{watch.get('brand', '')} {watch.get('model', '')} ({watch.get('reference', 'não informada')})** · revisão editorial: {link.get('link_status', 'needs_review')}")
 
 with tab_provenance:
     st.subheader("Procedência, histórico e alertas")
