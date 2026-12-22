@@ -1,6 +1,7 @@
 import streamlit as st
 import requests
 from collections import defaultdict
+from urllib.parse import urlparse
 
 st.set_page_config(
     page_title="JPS NWBIG Intelligence",
@@ -61,6 +62,7 @@ if catalog_error:
     st.stop()
 
 factories, factories_error = fetch_table("factories", order="name.asc")
+aliases, aliases_error = fetch_table("factory_aliases", order="alias.asc")
 versions, versions_error = fetch_table("factory_model_versions", order="created_at.desc")
 observations, observations_error = fetch_table("factory_observations", order="recorded_at.desc")
 sources, sources_error = fetch_table("evidence_sources", order="captured_at.desc")
@@ -71,6 +73,28 @@ watch_by_id = {w.get("watch_id"): w for w in watches}
 factory_by_id = {f.get("id"): f for f in factories}
 version_by_id = {v.get("id"): v for v in versions}
 source_by_id = {s.get("id"): s for s in sources}
+aliases_by_factory = defaultdict(list)
+for alias in aliases:
+    aliases_by_factory[alias.get("factory_id")].append(alias)
+
+def source_origin(source):
+    origin = (source or {}).get("author_or_community")
+    if origin:
+        return str(origin).strip().casefold()
+    url = (source or {}).get("url")
+    if url:
+        try:
+            return urlparse(url).netloc.casefold().removeprefix("www.")
+        except Exception:
+            return None
+    return None
+
+def category_evidence_gate(version_id, category):
+    relevant = [obs for obs in observations if obs.get("factory_model_version_id") == version_id and obs.get("category") == category]
+    linked_sources = [source_by_id.get(obs.get("evidence_source_id"), {}) for obs in relevant]
+    origins = {source_origin(src) for src in linked_sources if source_origin(src)}
+    firsthand = any(obs.get("evidence_level") in ("firsthand", "documented_test") for obs in relevant)
+    return len(relevant) >= 3 and len(origins) >= 2 and firsthand, len(relevant), len(origins), firsthand
 
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Referências no catálogo", len(watches))
@@ -125,8 +149,8 @@ with tab_catalog:
 with tab_factories:
     st.subheader("Diretório de fábricas")
     st.info("Os nomes e avaliações só serão exibidos quando houver registros e fontes. Nenhuma classificação é presumida.")
-    if factories_error or versions_error:
-        st.warning(f"Falha ao consultar dados: {factories_error or versions_error}")
+    if factories_error or versions_error or aliases_error:
+        st.warning(f"Falha ao consultar dados: {factories_error or versions_error or aliases_error}")
     elif not factories:
         st.warning("Ainda não há fábricas cadastradas. A estrutura está pronta para receber dados documentados.")
     else:
@@ -137,6 +161,16 @@ with tab_factories:
                 st.write(f"**Confiança na identidade:** {factory.get('identity_confidence', 'unverified')}")
                 if factory.get("notes"):
                     st.write(factory["notes"])
+                factory_aliases = aliases_by_factory.get(factory.get("id"), [])
+                if factory_aliases:
+                    st.write("**Aliases registrados:**")
+                    for alias in factory_aliases:
+                        details = " · confiança: " + str(alias.get("confidence", "unverified"))
+                        if alias.get("source_name"):
+                            details += " · fonte: " + str(alias.get("source_name"))
+                        st.markdown("- " + str(alias.get("alias")) + details)
+                else:
+                    st.caption("Nenhum alias documentado.")
                 if related:
                     for version in related:
                         watch = watch_by_id.get(version.get("watch_id"), {})
@@ -173,12 +207,32 @@ with tab_compare:
                     st.caption(f"Versão: {version.get('version_label') or 'não informada'} · Estado: {version.get('status', 'unknown')}")
                     st.write(f"**Observações registradas:** {len(version_observations)}")
                     if version_scores:
-                        st.dataframe([
-                            {"Categoria": a.get("category"), "Nota": a.get("score"), "Confiança": a.get("confidence"), "Evidências": a.get("evidence_count"), "Avaliado em": a.get("assessed_at")}
-                            for a in version_scores
-                        ], use_container_width=True, hide_index=True)
+                        eligible_scores = []
+                        withheld_scores = []
+                        for assessment in version_scores:
+                            eligible, count, origin_count, has_firsthand = category_evidence_gate(version.get("id"), assessment.get("category"))
+                            if eligible:
+                                eligible_scores.append({
+                                    "Categoria": assessment.get("category"),
+                                    "Nota": assessment.get("score"),
+                                    "Confiança": assessment.get("confidence"),
+                                    "Evidências observadas": count,
+                                    "Origens distintas": origin_count,
+                                    "Avaliado em": assessment.get("assessed_at"),
+                                })
+                            else:
+                                withheld_scores.append(
+                                    str(assessment.get("category")) + ": " + str(count) + "/3 evidências, "
+                                    + str(origin_count) + "/2 origens, firsthand/teste documentado: "
+                                    + ("sim" if has_firsthand else "não")
+                                )
+                        if eligible_scores:
+                            st.markdown("**Avaliações que passaram pelo critério mínimo de evidência**")
+                            st.dataframe(eligible_scores, use_container_width=True, hide_index=True)
+                        if withheld_scores:
+                            st.warning("Avaliação não exibida como resultado comparativo: o mínimo de evidência não foi atingido.\n\n" + "\n".join("- " + item for item in withheld_scores))
                     else:
-                        st.caption("Sem notas técnicas validadas.")
+                        st.caption("Sem notas técnicas registradas.")
                     for obs in version_observations:
                         src = source_by_id.get(obs.get("evidence_source_id"), {})
                         st.markdown(f"- **{obs.get('category')} · {obs.get('sentiment')}** — {obs.get('claim')}")
