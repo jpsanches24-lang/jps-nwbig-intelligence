@@ -66,6 +66,7 @@ aliases, aliases_error = fetch_table("factory_aliases", order="alias.asc")
 versions, versions_error = fetch_table("factory_model_versions", order="created_at.desc")
 observations, observations_error = fetch_table("factory_observations", order="recorded_at.desc")
 sources, sources_error = fetch_table("evidence_sources", order="captured_at.desc")
+watch_evidence_links, links_error = fetch_table("watch_evidence_links", order="created_at.desc")
 assessments, assessments_error = fetch_table("factory_assessments", order="assessed_at.desc")
 genuine_prices, prices_error = fetch_table("genuine_market_prices", order="observed_at.desc")
 
@@ -73,6 +74,11 @@ watch_by_id = {w.get("watch_id"): w for w in watches}
 factory_by_id = {f.get("id"): f for f in factories}
 version_by_id = {v.get("id"): v for v in versions}
 source_by_id = {s.get("id"): s for s in sources}
+links_by_watch = defaultdict(list)
+links_by_source = defaultdict(list)
+for link in watch_evidence_links:
+    links_by_watch[link.get("watch_id")].append(link)
+    links_by_source[link.get("evidence_source_id")].append(link)
 aliases_by_factory = defaultdict(list)
 for alias in aliases:
     aliases_by_factory[alias.get("factory_id")].append(alias)
@@ -195,6 +201,21 @@ with tab_compare:
         matching_versions = [v for v in versions if v.get("watch_id") == selected_watch.get("watch_id")]
         st.markdown(f"### {selected_watch.get('brand')} {selected_watch.get('model')}")
         st.caption(f"Referência genuína: {selected_watch.get('reference')}")
+        linked_evidence = links_by_watch.get(selected_watch.get("watch_id"), [])
+        st.markdown("#### Evidências vinculadas diretamente à referência")
+        if links_error:
+            st.warning(f"Não foi possível carregar os vínculos de evidência: {links_error}")
+        elif not linked_evidence:
+            st.info("Nenhuma fonte foi vinculada diretamente a esta referência.")
+        else:
+            for link in linked_evidence:
+                src = source_by_id.get(link.get("evidence_source_id"), {})
+                with st.container(border=True):
+                    st.markdown(f"**{src.get(chr(116)+chr(105)+chr(116)+chr(108)+chr(101)) or src.get(chr(115)+chr(111)+chr(117)+chr(114)+chr(99)+chr(101)+chr(95)+chr(110)+chr(97)+chr(109)+chr(101)) or 'Fonte sem título'}**")
+                    st.caption(f"Status editorial: {link.get('link_status', 'needs_review')} · Tipo: {src.get('source_type', 'não informado')} · Confiabilidade: {src.get('reliability_level', 'não avaliada')}")
+                    st.write(link.get("relevance_note") or "Sem nota editorial.")
+                    if src.get("url"):
+                        st.markdown(f"[Abrir fonte original]({src['url']})")
         if not matching_versions:
             st.warning("Ainda não existem versões de fábricas documentadas para esta referência. Não há base para declarar uma vencedora.")
         else:
@@ -284,7 +305,11 @@ with tab_sources:
                 if source.get("url"):
                     st.markdown(f"[Abrir fonte original]({source['url']})")
                 related = [o for o in observations if o.get("evidence_source_id") == source.get("id")]
-                st.caption(f"{len(related)} observação(ões) vinculada(s)")
+                reference_links = links_by_source.get(source.get("id"), [])
+                st.caption(f"{len(related)} observação(ões) de fábrica · {len(reference_links)} vínculo(s) direto(s) com referência(s)")
+                for link in reference_links:
+                    watch = watch_by_id.get(link.get("watch_id"), {})
+                    st.markdown(f"- Referência: **{watch.get('brand', '')} {watch.get('model', '')} ({watch.get('reference', 'não informada')})** · {link.get('link_status', 'needs_review')}")
 
 st.divider()
 st.caption("JPS NWBIG Intelligence · Pesquisa independente · Avaliações sujeitas a evidências e atualização")
