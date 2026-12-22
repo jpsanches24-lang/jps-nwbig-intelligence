@@ -16,7 +16,7 @@ SELECT
   wel.relevance_note
 FROM public.watch_evidence_links wel
 JOIN public.evidence_sources es ON es.id = wel.evidence_source_id
-JOIN public.watches w ON w.id = wel.watch_id
+JOIN public.watch_references w ON w.id = wel.watch_id
 WHERE w.reference = '126610LV'
   AND es.source_type = 'forum'
   AND (
@@ -35,7 +35,7 @@ SELECT
   COUNT(DISTINCT es.id) AS source_count
 FROM public.watch_evidence_links wel
 JOIN public.evidence_sources es ON es.id = wel.evidence_source_id
-JOIN public.watches w ON w.id = wel.watch_id
+JOIN public.watch_references w ON w.id = wel.watch_id
 WHERE w.reference = '126610LV'
   AND es.source_type = 'forum'
   AND (
