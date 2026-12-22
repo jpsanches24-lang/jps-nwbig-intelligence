@@ -388,6 +388,35 @@ with tab_provenance:
     st.subheader("Procedência, histórico e alertas")
     st.caption("Este painel separa rótulos usados pela comunidade de identidades comprovadas. Alertas indicam lacunas documentais, não provam fraude.")
 
+    st.markdown("### Cobertura documental por referência")
+    coverage_rows = []
+    for watch in watches:
+        watch_id = watch.get("watch_id")
+        watch_versions = [v for v in versions if v.get("watch_id") == watch_id]
+        watch_version_ids = {v.get("id") for v in watch_versions}
+        watch_observations = [o for o in observations if o.get("factory_model_version_id") in watch_version_ids]
+        direct_links = links_by_watch.get(watch_id, [])
+        source_ids = {
+            o.get("evidence_source_id") for o in watch_observations if o.get("evidence_source_id")
+        } | {
+            link.get("evidence_source_id") for link in direct_links if link.get("evidence_source_id")
+        }
+        if watch_versions or direct_links or watch_observations:
+            coverage_rows.append({
+                "Marca": watch.get("brand", ""),
+                "Modelo": watch.get("model", ""),
+                "Referência": watch.get("reference", ""),
+                "Fábricas reportadas": len({v.get("factory_id") for v in watch_versions if v.get("factory_id")}),
+                "Registros de versão": len(watch_versions),
+                "Observações": len(watch_observations),
+                "Fontes distintas": len(source_ids),
+                "Vínculos diretos": len(direct_links),
+            })
+    if coverage_rows:
+        st.dataframe(coverage_rows, use_container_width=True, hide_index=True)
+    else:
+        st.info("Ainda não há referências com cobertura documental.")
+
     alert_rows = []
     for version in versions:
         factory = factory_by_id.get(version.get("factory_id"), {})
