@@ -68,12 +68,14 @@ observations, observations_error = fetch_table("factory_observations", order="re
 sources, sources_error = fetch_table("evidence_sources", order="captured_at.desc")
 watch_evidence_links, links_error = fetch_table("watch_evidence_links", order="created_at.desc")
 assessments, assessments_error = fetch_table("factory_assessments", order="assessed_at.desc")
+observation_relationships, relationships_error = fetch_table("observation_relationships", order="created_at.desc")
 genuine_prices, prices_error = fetch_table("genuine_market_prices", order="observed_at.desc")
 
 watch_by_id = {w.get("watch_id"): w for w in watches}
 factory_by_id = {f.get("id"): f for f in factories}
 version_by_id = {v.get("id"): v for v in versions}
 source_by_id = {s.get("id"): s for s in sources}
+observation_by_id = {o.get("id"): o for o in observations}
 links_by_watch = defaultdict(list)
 links_by_source = defaultdict(list)
 for link in watch_evidence_links:
@@ -253,6 +255,34 @@ with tab_compare:
                         st.dataframe(timeline_items, use_container_width=True, hide_index=True)
                     else:
                         st.info("Ainda não há eventos documentados para esta versão.")
+
+                    st.markdown("**Relações entre evidências**")
+                    if relationships_error:
+                        st.warning(f"Não foi possível carregar relações entre observações: {relationships_error}")
+                    else:
+                        version_observation_ids = {o.get("id") for o in version_observations}
+                        related_links = [
+                            rel for rel in observation_relationships
+                            if rel.get("observation_id") in version_observation_ids
+                            or rel.get("related_observation_id") in version_observation_ids
+                        ]
+                        if not related_links:
+                            st.caption("Nenhuma relação editorial foi registrada entre observações desta versão.")
+                        else:
+                            for rel in related_links:
+                                left = observation_by_id.get(rel.get("observation_id"), {})
+                                right = observation_by_id.get(rel.get("related_observation_id"), {})
+                                left_source = source_by_id.get(left.get("evidence_source_id"), {})
+                                right_source = source_by_id.get(right.get("evidence_source_id"), {})
+                                with st.container(border=True):
+                                    st.caption(f"Relação: {rel.get('relationship_type')} · Revisão: {rel.get('review_status')}")
+                                    st.write(f"**Observação A:** {left.get('claim') or 'Não disponível'}")
+                                    if left_source.get("title"):
+                                        st.caption(f"Fonte A: {left_source.get('title')}")
+                                    st.write(f"**Observação B:** {right.get('claim') or 'Não disponível'}")
+                                    if right_source.get("title"):
+                                        st.caption(f"Fonte B: {right_source.get('title')}")
+                                    st.write(f"Justificativa editorial: {rel.get('rationale') or 'Não informada'}")
 
                     if version_scores:
                         eligible_scores = []
