@@ -356,25 +356,50 @@ with tab_sources:
     else:
         source_types = ["Todos"] + sorted({s.get("source_type", "other") for s in sources})
         reliability_types = ["Todos"] + sorted({s.get("reliability_level", "unassessed") for s in sources})
-        fc1, fc2 = st.columns(2)
+        audit_types = ["Todos"] + sorted({s.get("audit_status", "not_checked") for s in sources})
+        fc1, fc2, fc3 = st.columns(3)
         with fc1:
             selected_source_type = st.selectbox("Tipo de fonte", source_types, key="evidence_type_filter")
         with fc2:
             selected_reliability = st.selectbox("Confiabilidade cadastrada", reliability_types, key="evidence_reliability_filter")
+        with fc3:
+            selected_audit = st.selectbox("Auditoria editorial", audit_types, key="evidence_audit_filter")
         filtered_sources = sources
         if selected_source_type != "Todos":
             filtered_sources = [s for s in filtered_sources if s.get("source_type", "other") == selected_source_type]
         if selected_reliability != "Todos":
             filtered_sources = [s for s in filtered_sources if s.get("reliability_level", "unassessed") == selected_reliability]
-        st.caption(f"Exibindo {len(filtered_sources)} de {len(sources)} fontes cadastradas.")
+        if selected_audit != "Todos":
+            filtered_sources = [s for s in filtered_sources if s.get("audit_status", "not_checked") == selected_audit]
+        audit_counts = {
+            status: sum(1 for s in sources if s.get("audit_status", "not_checked") == status)
+            for status in ("not_checked", "accessible", "inaccessible", "mismatch")
+        }
+        st.caption(
+            f"Exibindo {len(filtered_sources)} de {len(sources)} fontes · "
+            f"Auditadas e acessíveis: {audit_counts['accessible']} · "
+            f"Pendentes: {audit_counts['not_checked']} · "
+            f"Inacessíveis: {audit_counts['inaccessible']} · "
+            f"Incompatíveis: {audit_counts['mismatch']}"
+        )
+        audit_labels = {
+            "not_checked": "Não auditada",
+            "accessible": "Acessível e conferida",
+            "inaccessible": "Acesso indisponível",
+            "mismatch": "Conteúdo incompatível",
+        }
         for source in filtered_sources:
             with st.container(border=True):
                 st.markdown(f"**{source.get('title', 'Fonte sem título')}**")
-                st.caption(f"{source.get('source_type', 'other')} · Confiabilidade cadastrada: {source.get('reliability_level', 'unassessed')} · Publicado: {source.get('published_at') or 'data não informada'}")
+                st.caption(f"{source.get('source_type', 'other')} · Confiabilidade: {source.get('reliability_level', 'unassessed')} · Auditoria: {audit_labels.get(source.get('audit_status', 'not_checked'), 'Não auditada')} · Publicado: {source.get('published_at') or 'data não informada'}")
                 if source.get("author_or_community"):
                     st.write(f"Comunidade/autor: {source['author_or_community']}")
                 if source.get("notes"):
                     st.write(source["notes"])
+                if source.get("audit_notes"):
+                    st.info(source["audit_notes"])
+                if source.get("audited_at"):
+                    st.caption(f"Última auditoria: {source['audited_at']}")
                 if source.get("url"):
                     st.markdown(f"[Abrir fonte original]({source['url']})")
                 related = [o for o in observations if o.get("evidence_source_id") == source.get("id")]
