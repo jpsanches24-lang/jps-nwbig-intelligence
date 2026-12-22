@@ -206,7 +206,7 @@ with tab_compare:
         st.caption(f"Referência genuína: {selected_watch.get('reference')}")
         if matching_versions:
             st.markdown("#### Matriz comparativa por componente")
-            st.caption("Resumo editorial dos relatos cadastrados por fábrica. Sentimento descreve o teor do relato, não comprova qualidade. Fontes da mesma comunidade ou discussão não são automaticamente independentes.")
+            st.caption("Resumo editorial dos relatos cadastrados por fábrica. A contagem de origens é apenas indicativa: comunidades, autores e domínios podem se sobrepor e não comprovam independência. Sentimento não comprova qualidade.")
             component_matrix = [("case", "Caixa"), ("dial", "Mostrador"), ("bezel", "Bezel"), ("crystal", "Cristal"), ("bracelet", "Pulseira"), ("movement", "Movimento")]
             matrix_rows = []
             for component_key, component_label in component_matrix:
@@ -221,7 +221,7 @@ with tab_compare:
                     neutral = sum(1 for item in component_items if item.get("sentiment") == "neutral" or not item.get("sentiment"))
                     origins = {source_origin(source_by_id.get(item.get("evidence_source_id"), {})) for item in component_items}
                     origins.discard(None)
-                    summary = "Sem registros" if not component_items else f"+{positive} / -{negative} / ±{mixed} / neutros {neutral}; {len(component_items)} relatos; {len(origins)} origem(ns)"
+                    summary = "Sem registros" if not component_items else f"+{positive} / -{negative} / ±{mixed} / neutros {neutral}; {len(component_items)} relatos; {len(origins)} origem(ns) declarada(s)"
                     row[factory_label] = summary
                 matrix_rows.append(row)
             st.dataframe(matrix_rows, use_container_width=True, hide_index=True)
@@ -706,6 +706,50 @@ with tab_editorial:
         st.dataframe(component_rows, use_container_width=True, hide_index=True)
     else:
         st.info("Ainda não há observações classificadas por componente.")
+
+    st.markdown("### Lacunas por referência")
+    core_components = {
+        "case": "Caixa",
+        "dial": "Mostrador",
+        "bezel": "Bezel",
+        "crystal": "Cristal",
+        "bracelet": "Pulseira",
+        "movement": "Movimento",
+    }
+    gap_rows = []
+    for watch in watches:
+        watch_id = watch.get("watch_id")
+        watch_versions = [v for v in versions if v.get("watch_id") == watch_id]
+        if not watch_versions:
+            gap_rows.append({
+                "Referência": watch.get("reference") or "Não informada",
+                "Modelo": watch.get("model") or "",
+                "Fábricas reportadas": 0,
+                "Componentes sem observação": ", ".join(core_components.values()),
+                "Cobertura": "Sem versão/fábrica documentada",
+            })
+            continue
+        missing = []
+        for component_key, component_label in core_components.items():
+            has_observation = any(
+                obs.get("factory_model_version_id") in {v.get("id") for v in watch_versions}
+                and obs.get("category") == component_key
+                for obs in observations
+            )
+            if not has_observation:
+                missing.append(component_label)
+        if missing:
+            gap_rows.append({
+                "Referência": watch.get("reference") or "Não informada",
+                "Modelo": watch.get("model") or "",
+                "Fábricas reportadas": len({v.get("factory_id") for v in watch_versions if v.get("factory_id")}),
+                "Componentes sem observação": ", ".join(missing),
+                "Cobertura": f"{len(core_components) - len(missing)}/{len(core_components)} componentes",
+            })
+    if gap_rows:
+        st.dataframe(gap_rows, use_container_width=True, hide_index=True)
+    else:
+        st.success("Todas as referências cadastradas possuem ao menos uma observação em cada componente principal.")
 
     st.markdown("### Relações entre fontes")
     if source_relationships_error:
