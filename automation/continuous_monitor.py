@@ -1,0 +1,190 @@
+import os
+import re
+import uuid
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from urllib.parse import urlparse
+
+import feedparser
+import requests
+
+SUPABASE_URL = os.environ["SUPABASE_URL"].rstrip("/")
+SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+REST = f"{SUPABASE_URL}/rest/v1"
+HEADERS = {
+    "apikey": SERVICE_ROLE_KEY,
+    "Authorization": f"Bearer {SERVICE_ROLE_KEY}",
+    "Content-Type": "application/json",
+    "Prefer": "return=representation",
+}
+
+session = requests.Session()
+session.headers.update({"User-Agent": "JPS-NWBIG-ResearchMonitor/1.0 (scheduled public-feed reader)"})
+
+def rest_get(table, params):
+    r = session.get(f"{REST}/{table}", headers=HEADERS, params=params, timeout=30)
+    r.raise_for_status()
+    return r.json()
+
+def rest_post(table, payload):
+    r = session.post(f"{REST}/{table}", headers=HEADERS, json=payload, timeout=30)
+    r.raise_for_status()
+    data = r.json()
+    return data[0] if isinstance(data, list) and data else data
+
+def rest_patch(table, params, payload):
+    r = session.patch(f"{REST}/{table}", headers=HEADERS, params=params, json=payload, timeout=30)
+    r.raise_for_status()
+
+def parse_date(entry):
+    raw = entry.get("published") or entry.get("updated")
+    if not raw:
+        return None
+    try:
+        dt = parsedate_to_datetime(raw)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc).isoformat()
+    except Exception:
+        return None
+
+def canonical_url(value):
+    if not value:
+        return None
+    value = value.strip()
+    parsed = urlparse(value)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return None
+    return value.split("#", 1)[0]
+
+def contains_exact_reference(text, reference):
+    if not text or not reference:
+        return False
+    return re.search(r"(?<![A-Za-z0-9])" + re.escape(str(reference)) + r"(?![A-Za-z0-9])", text, re.I) is not None
+
+def main():
+    now = datetime.now(timezone.utc).isoformat()
+    run = rest_post("monitoring_runs", {"status": "running"})
+    run_id = run["id"]
+    stats = {"targets": 0, "entries": 0, "sources": 0, "links": 0, "duplicates": 0, "clean": 0, "errors": 0}
+    errors = []
+
+    targets = rest_get("monitoring_targets", {"select": "id,watch_id,feed_url,feed_label,source_type,poll_interval_minutes,last_checked_at,watch_references(reference,brand,model)", "enabled": "eq.true", "limit": "500"})
+    for target in targets:
+        try:
+            last = target.get("last_checked_at")
+            if last:
+                checked = datetime.fromisoformat(last.replace("Z", "+00:00"))
+                age_minutes = (datetime.now(timezone.utc) - checked).total_seconds() / 60
+                if age_minutes < int(target.get("poll_interval_minutes") or 120):
+                    continue
+
+            stats["targets"] += 1
+            feed = feedparser.parse(target["feed_url"])
+            if getattr(feed, "bozo", False) and not feed.entries:
+                raise RuntimeError("Feed inválido ou indisponível")
+            reference = (target.get("watch_references") or {}).get("reference")
+            watch_id = target["watch_id"]
+
+            for entry in feed.entries[:100]:
+                stats["entries"] += 1
+                title = (entry.get("title") or "").strip()[:500]
+                url = canonical_url(entry.get("link"))
+                published_at = parse_date(entry)
+                if not title or not url:
+                    continue
+
+                searchable = " ".join([title, entry.get("summary", ""), url])
+                if re.search(r"\bclean\b", searchable, re.I):
+                    stats["clean"] += 1
+                    rest_post("monitoring_discoveries", {
+                        "run_id": run_id, "target_id": target["id"], "watch_id": watch_id,
+                        "title": title, "discovered_url": url, "published_at": published_at,
+                        "discovery_status": "excluded_clean",
+                        "detail": "Excluído da análise por regra editorial permanente; registro histórico preservado."
+                    })
+                    continue
+
+                if not contains_exact_reference(searchable, reference):
+                    rest_post("monitoring_discoveries", {
+                        "run_id": run_id, "target_id": target["id"], "watch_id": watch_id,
+                        "title": title, "discovered_url": url, "published_at": published_at,
+                        "discovery_status": "no_exact_reference_match",
+                        "detail": f"Referência exata {reference} não identificada no título, resumo ou URL."
+                    })
+                    continue
+
+                existing = rest_get("evidence_sources", {"select": "id", "url": f"eq.{url}", "limit": "1"})
+                if existing:
+                    stats["duplicates"] += 1
+                    rest_post("monitoring_discoveries", {
+                        "run_id": run_id, "target_id": target["id"], "watch_id": watch_id,
+                        "evidence_source_id": existing[0]["id"], "title": title,
+                        "discovered_url": url, "published_at": published_at,
+                        "discovery_status": "duplicate",
+                        "detail": "URL já cadastrada; nenhuma nova fonte ou vínculo foi criado."
+                    })
+                    continue
+
+                source = rest_post("evidence_sources", {
+                    "source_type": target.get("source_type") or "forum",
+                    "title": title or "Fonte sem título",
+                    "url": url,
+                    "author_or_community": urlparse(url).netloc,
+                    "published_at": published_at,
+                    "reliability_level": "unassessed",
+                    "audit_status": "not_checked",
+                    "audit_notes": "Descoberta automática via feed público. Conteúdo ainda não auditado; atribuições comunitárias não verificadas."
+                })
+                stats["sources"] += 1
+                link = rest_post("watch_evidence_links", {
+                    "watch_id": watch_id,
+                    "evidence_source_id": source["id"],
+                    "relevance_note": "Descoberta automática: referência exata identificada no feed. Associação pendente de revisão editorial.",
+                    "link_status": "needs_review"
+                })
+                stats["links"] += 1
+                rest_post("monitoring_discoveries", {
+                    "run_id": run_id, "target_id": target["id"], "watch_id": watch_id,
+                    "evidence_source_id": source["id"], "title": title,
+                    "discovered_url": url, "published_at": published_at,
+                    "discovery_status": "linked_needs_review",
+                    "detail": "Fonte cadastrada automaticamente; conteúdo e correspondência ainda exigem revisão."
+                })
+
+            rest_patch("monitoring_targets", {"id": f"eq.{target['id']}"}, {
+                "last_checked_at": now, "last_success_at": now, "last_error": None
+            })
+        except Exception as exc:
+            stats["errors"] += 1
+            message = f"{target.get('feed_label', target.get('feed_url'))}: {str(exc)[:300]}"
+            errors.append(message)
+            rest_patch("monitoring_targets", {"id": f"eq.{target['id']}"}, {
+                "last_checked_at": now, "last_error": message
+            })
+
+    status = "completed" if stats["errors"] == 0 else ("partial" if stats["targets"] else "failed")
+    summary = (
+        f"Alvos verificados: {stats['targets']}; entradas lidas: {stats['entries']}; "
+        f"fontes novas: {stats['sources']}; vínculos pendentes: {stats['links']}; "
+        f"duplicatas: {stats['duplicates']}; Clean excluídas: {stats['clean']}; "
+        f"erros: {stats['errors']}."
+    )
+    rest_patch("monitoring_runs", {"id": f"eq.{run_id}"}, {
+        "finished_at": datetime.now(timezone.utc).isoformat(),
+        "status": status,
+        "targets_checked": stats["targets"],
+        "entries_seen": stats["entries"],
+        "sources_created": stats["sources"],
+        "links_created": stats["links"],
+        "duplicates_skipped": stats["duplicates"],
+        "clean_excluded": stats["clean"],
+        "errors_count": stats["errors"],
+        "summary": summary + ((" " + " | ".join(errors)) if errors else "")
+    })
+    print(summary)
+    if errors:
+        print("Erros: " + " | ".join(errors))
+
+if __name__ == "__main__":
+    main()
