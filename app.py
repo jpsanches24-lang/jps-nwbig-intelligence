@@ -232,6 +232,45 @@ with tab_compare:
                         st.info("Identificação comunitária não verificada. O nome da fábrica e a versão são rótulos reportados nas fontes, não comprovação independente de procedência ou produção atual.")
                     st.write(f"**Observações registradas:** {len(version_observations)}")
 
+                    st.markdown("#### Inteligência por componente")
+                    st.caption("Cada componente é apresentado separadamente. A ausência de registros significa falta de evidência cadastrada, não defeito ou inferioridade.")
+                    component_labels = {
+                        "case": "Caixa e acabamento",
+                        "dial": "Mostrador e impressão",
+                        "bezel": "Bezel e inserto",
+                        "crystal": "Cristal e antirreflexo",
+                        "bracelet": "Pulseira e fecho",
+                        "movement": "Movimento e funcionamento",
+                        "hands": "Ponteiros",
+                        "finishing": "Acabamento geral",
+                        "qc": "Controle de qualidade",
+                        "consistency": "Consistência entre unidades",
+                        "service": "Serviço e manutenção",
+                        "other": "Outros aspectos",
+                    }
+                    core_components = ["case", "dial", "bezel", "crystal", "bracelet", "movement"]
+                    component_columns = st.columns(3)
+                    for component_index, component_key in enumerate(core_components):
+                        component_observations = [o for o in version_observations if o.get("category") == component_key]
+                        with component_columns[component_index % 3]:
+                            with st.container(border=True):
+                                st.markdown(f"**{component_labels[component_key]}**")
+                                st.metric("Registros", len(component_observations))
+                                if not component_observations:
+                                    st.caption("Sem evidência cadastrada.")
+                                else:
+                                    for component_obs in component_observations:
+                                        component_source = source_by_id.get(component_obs.get("evidence_source_id"), {})
+                                        st.write(component_obs.get("claim") or "Observação sem descrição.")
+                                        st.caption(
+                                            f"Relato: {component_obs.get('evidence_level', 'não informado')} · "
+                                            f"Sentimento: {component_obs.get('sentiment', 'não informado')}"
+                                        )
+                                        if component_source.get("title"):
+                                            st.caption(f"Fonte: {component_source.get('title')}")
+                                        if component_source.get("url"):
+                                            st.markdown(f"[Abrir evidência]({component_source['url']})")
+
                     st.markdown("**Linha do tempo documentada**")
                     first_seen = version.get("first_seen_at")
                     last_seen = version.get("last_seen_at")
