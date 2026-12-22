@@ -111,8 +111,8 @@ m2.metric("Fábricas cadastradas", len(factories))
 m3.metric("Versões relacionadas", len(versions))
 m4.metric("Observações com evidência", len(observations))
 
-tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenance = st.tabs([
-    "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas"
+tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenance, tab_editorial = st.tabs([
+    "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas", "🧠 Inteligência editorial"
 ])
 
 with tab_catalog:
@@ -644,6 +644,85 @@ with tab_provenance:
             for version in factory_versions:
                 watch = watch_by_id.get(version.get("watch_id"), {})
                 st.markdown(f"- **{watch.get('brand', '')} {watch.get('model', '')} ({watch.get('reference', '')})** · versão: {version.get('version_label') or 'não informada'} · estado: {version.get('status', 'unknown')}")
+
+with tab_editorial:
+    st.subheader("Painel de inteligência editorial")
+    st.caption("Visão operacional da cobertura documental. Indicadores medem o estado da pesquisa, não a qualidade real de uma fábrica ou relógio.")
+
+    total_sources = len(sources)
+    total_observations = len(observations)
+    total_direct_links = len(watch_evidence_links)
+    audited_accessible = sum(1 for src in sources if src.get("audit_status") == "accessible")
+    pending_audit = sum(1 for src in sources if src.get("audit_status", "not_checked") == "not_checked")
+    inaccessible = sum(1 for src in sources if src.get("audit_status") == "inaccessible")
+    mismatched = sum(1 for src in sources if src.get("audit_status") == "mismatch")
+    unlinked_sources = sum(1 for src in sources if not links_by_source.get(src.get("id")) and not any(obs.get("evidence_source_id") == src.get("id") for obs in observations))
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Fontes cadastradas", total_sources)
+    k2.metric("Observações técnicas", total_observations)
+    k3.metric("Fontes acessíveis", audited_accessible)
+    k4.metric("Fontes pendentes", pending_audit)
+
+    st.markdown("### Pendências editoriais")
+    pending_rows = []
+    for src in sources:
+        issues = []
+        if src.get("audit_status", "not_checked") == "not_checked":
+            issues.append("Auditoria de acesso pendente")
+        if not src.get("url"):
+            issues.append("Sem URL")
+        if src.get("reliability_level", "unassessed") == "unassessed":
+            issues.append("Confiabilidade não avaliada")
+        if not links_by_source.get(src.get("id")) and not any(obs.get("evidence_source_id") == src.get("id") for obs in observations):
+            issues.append("Sem vínculo com referência/observação")
+        if issues:
+            pending_rows.append({
+                "Fonte": src.get("title") or "Sem título",
+                "Tipo": src.get("source_type") or "Não informado",
+                "Auditoria": src.get("audit_status") or "not_checked",
+                "Pendências": " · ".join(issues),
+                "URL": src.get("url") or ""
+            })
+    if pending_rows:
+        st.dataframe(pending_rows, use_container_width=True, hide_index=True)
+    else:
+        st.success("Nenhuma pendência editorial identificada pelas regras atuais.")
+
+    st.markdown("### Cobertura por componente")
+    component_names = {
+        "case": "Caixa", "dial": "Mostrador", "hands": "Ponteiros",
+        "bezel": "Bezel", "crystal": "Cristal", "bracelet": "Pulseira",
+        "movement": "Movimento", "finishing": "Acabamento",
+        "consistency": "Consistência", "service": "Serviço",
+        "qc": "Controle de qualidade", "other": "Outros"
+    }
+    component_rows = []
+    for key, label in component_names.items():
+        count = sum(1 for obs in observations if obs.get("category") == key)
+        if count:
+            component_rows.append({"Componente": label, "Observações cadastradas": count})
+    if component_rows:
+        st.dataframe(component_rows, use_container_width=True, hide_index=True)
+    else:
+        st.info("Ainda não há observações classificadas por componente.")
+
+    st.markdown("### Relações entre fontes")
+    if source_relationships_error:
+        st.warning(f"Não foi possível consultar relações entre fontes: {source_relationships_error}")
+    else:
+        rel_counts = {
+            kind: sum(1 for rel in evidence_source_relationships if rel.get("relationship_type") == kind and rel.get("review_status") == "confirmed_editorial")
+            for kind in ("duplicate", "repost", "same_discussion", "independent", "contextual")
+        }
+        st.write(f"Duplicadas: {rel_counts['duplicate']} · Republicações: {rel_counts['repost']} · Mesma discussão: {rel_counts['same_discussion']} · Independentes confirmadas: {rel_counts['independent']} · Contextuais: {rel_counts['contextual']}")
+        st.caption("Relações ainda não revisadas não entram nas contagens confirmadas.")
+
+    st.markdown("### Próximas prioridades de pesquisa")
+    st.write("- Auditar as fontes pendentes e confirmar se o conteúdo corresponde à referência e ao componente.")
+    st.write("- Registrar observações negativas e contraditórias com o mesmo rigor aplicado às positivas.")
+    st.write("- Identificar fontes realmente independentes antes de consolidar confiança.")
+    st.write("- Preencher lacunas de caixa, cristal e movimento sem presumir resultados.")
 
 st.divider()
 st.caption("JPS NWBIG Intelligence · Pesquisa independente · Avaliações sujeitas a evidências e atualização")
