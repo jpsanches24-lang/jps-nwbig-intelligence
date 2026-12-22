@@ -12,6 +12,15 @@ Independent watch research platform for reference-level cataloguing, factory/ver
 
 The app intentionally displays "no data" when evidence or prices have not been entered. It does not fabricate factory rankings or market values.
 
+## Evidence intake
+
+A header-only CSV staging template and curation rules are available:
+
+- [Evidence import CSV template](templates/factory_evidence_import_template.csv)
+- [Evidence intake and curation guide](docs/INGESTION_GUIDE.md)
+
+The CSV is a staging format only; it does not write to Supabase.
+
 ## Supabase setup
 
 Configure these Streamlit secrets:
