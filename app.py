@@ -479,6 +479,23 @@ with tab_sources:
             f"Inacessíveis: {audit_counts['inaccessible']} · "
             f"Incompatíveis: {audit_counts['mismatch']}"
         )
+        relationship_types = ("duplicate", "repost", "same_discussion", "independent", "contextual")
+        relationship_counts = {
+            kind: sum(1 for rel in evidence_source_relationships if rel.get("relationship_type") == kind and rel.get("review_status") == "confirmed_editorial")
+            for kind in relationship_types
+        } if not source_relationships_error else {}
+        if source_relationships_error:
+            st.warning(f"Relações entre fontes indisponíveis: {source_relationships_error}")
+        else:
+            confirmed_edges = sum(relationship_counts.values())
+            st.caption(
+                f"Relações editoriais confirmadas: {confirmed_edges} · "
+                f"Duplicadas: {relationship_counts['duplicate']} · "
+                f"Republicações: {relationship_counts['repost']} · "
+                f"Mesma discussão: {relationship_counts['same_discussion']} · "
+                f"Independentes: {relationship_counts['independent']}"
+            )
+            st.info("Fontes sem relação editorial confirmada não são consideradas independentes automaticamente.")
         audit_labels = {
             "not_checked": "Não auditada",
             "accessible": "Acessível e conferida",
@@ -502,6 +519,23 @@ with tab_sources:
                 related = [o for o in observations if o.get("evidence_source_id") == source.get("id")]
                 reference_links = links_by_source.get(source.get("id"), [])
                 st.caption(f"{len(related)} observação(ões) de fábrica · {len(reference_links)} vínculo(s) direto(s) com referência(s)")
+                source_relations = [
+                    rel for rel in evidence_source_relationships
+                    if rel.get("source_id") == source.get("id") or rel.get("related_source_id") == source.get("id")
+                ]
+                if source_relations:
+                    st.markdown("**Relações editoriais desta fonte**")
+                    for rel in source_relations:
+                        other_id = rel.get("related_source_id") if rel.get("source_id") == source.get("id") else rel.get("source_id")
+                        other = source_by_id.get(other_id, {})
+                        st.caption(
+                            f"{rel.get('relationship_type')} · {rel.get('review_status')} · "
+                            f"{other.get('title', 'Fonte relacionada')}"
+                        )
+                        if rel.get("rationale"):
+                            st.write(rel.get("rationale"))
+                else:
+                    st.caption("Independência editorial ainda não revisada.")
                 for link in reference_links:
                     watch = watch_by_id.get(link.get("watch_id"), {})
                     st.markdown(f"- Referência: **{watch.get('brand', '')} {watch.get('model', '')} ({watch.get('reference', 'não informada')})** · revisão editorial: {link.get('link_status', 'needs_review')}")
