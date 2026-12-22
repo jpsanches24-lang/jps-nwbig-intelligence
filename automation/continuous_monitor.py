@@ -11,12 +11,17 @@ import requests
 SUPABASE_URL = os.environ["SUPABASE_URL"].rstrip("/")
 SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
 REST = f"{SUPABASE_URL}/rest/v1"
+# Supabase's newer sb_secret_* keys are API gateway secrets, not JWTs.
+# Send them as apikey only; placing one in Authorization: Bearer makes
+# PostgREST attempt JWT validation and can return 401.
 HEADERS = {
     "apikey": SERVICE_ROLE_KEY,
-    "Authorization": f"Bearer {SERVICE_ROLE_KEY}",
     "Content-Type": "application/json",
     "Prefer": "return=representation",
 }
+if SERVICE_ROLE_KEY.startswith("eyJ"):
+    # Legacy service_role keys are JWTs and require the Bearer header.
+    HEADERS["Authorization"] = f"Bearer {SERVICE_ROLE_KEY}"
 
 session = requests.Session()
 session.headers.update({"User-Agent": "JPS-NWBIG-ResearchMonitor/1.0 (scheduled public-feed reader)"})
