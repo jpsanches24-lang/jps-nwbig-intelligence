@@ -203,6 +203,21 @@ with tab_compare:
         matching_versions = [v for v in versions if v.get("watch_id") == selected_watch.get("watch_id")]
         st.markdown(f"### {selected_watch.get('brand')} {selected_watch.get('model')}")
         st.caption(f"Referência genuína: {selected_watch.get('reference')}")
+        if matching_versions:
+            st.markdown("#### Matriz comparativa por componente")
+            st.caption("A matriz mostra a quantidade de observações cadastradas por fábrica e componente. Mais relatos não significam melhor qualidade; ausência de registros não é evidência de defeito.")
+            component_matrix = [("case", "Caixa"), ("dial", "Mostrador"), ("bezel", "Bezel"), ("crystal", "Cristal"), ("bracelet", "Pulseira"), ("movement", "Movimento")]
+            matrix_rows = []
+            for component_key, component_label in component_matrix:
+                row = {"Componente": component_label}
+                for matrix_version in matching_versions:
+                    matrix_factory = factory_by_id.get(matrix_version.get("factory_id"), {})
+                    factory_label = matrix_factory.get("name") or "Fábrica não identificada"
+                    count = sum(1 for item in observations if item.get("factory_model_version_id") == matrix_version.get("id") and item.get("category") == component_key)
+                    row[factory_label] = count if count else "—"
+                matrix_rows.append(row)
+            st.dataframe(matrix_rows, use_container_width=True, hide_index=True)
+
         linked_evidence = links_by_watch.get(selected_watch.get("watch_id"), [])
         st.markdown("#### Evidências vinculadas diretamente à referência")
         if links_error:
