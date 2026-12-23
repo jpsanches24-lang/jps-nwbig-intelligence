@@ -11,19 +11,39 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-.stApp { background: #101114; color: #f2f2f2; }
-h1, h2, h3 { color: #e8e8e8; }
-[data-testid="stMetric"] {
-    background: #1b1d22;
-    border: 1px solid #33363d;
-    padding: 12px;
-    border-radius: 10px;
-}
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
+.stApp { background: radial-gradient(ellipse at 50% -18%, #29251d 0%, #111214 48%, #0b0c0e 100%); color: #e9e5dc; }
+h1, h2, h3, p, label, span, div { font-family: 'DM Sans', sans-serif; }
+[data-testid="stHeader"] { background: transparent; }
+.block-container { padding-top: 2rem; max-width: 1500px; }
+.jps-masthead { position:relative; overflow:hidden; padding:30px 34px 27px; margin:0 0 25px; border:1px solid #5c503a; border-radius:5px; background:linear-gradient(112deg,rgba(32,30,26,.98),rgba(15,16,18,.98) 62%,rgba(35,30,22,.95)); box-shadow:0 18px 55px rgba(0,0,0,.28); }
+.jps-masthead:before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent 0%,rgba(194,162,103,.07) 50%,transparent 100%); pointer-events:none; }
+.jps-topline { display:flex; align-items:center; gap:14px; color:#bca477; font-size:10px; letter-spacing:3.5px; text-transform:uppercase; font-weight:600; }
+.jps-monogram { display:inline-flex; align-items:center; justify-content:center; width:48px; height:48px; border:1px solid #a88d5b; color:#d7c49a; font-family:'Cormorant Garamond',serif; font-size:25px; letter-spacing:-2px; }
+.jps-title { margin:17px 0 2px; color:#f1ede4; font-family:'Cormorant Garamond',serif; font-weight:500; font-size:clamp(35px,5vw,59px); line-height:.98; letter-spacing:1.5px; }
+.jps-title span { color:#c3a56e; }
+.jps-subtitle { margin-top:13px; color:#aaa49a; font-size:11px; letter-spacing:2px; text-transform:uppercase; }
+.jps-rule { width:100%; height:1px; margin-top:22px; background:linear-gradient(90deg,#a88d5b,rgba(168,141,91,.15) 75%,transparent); }
+.jps-edition { position:absolute; right:30px; top:31px; color:#81765f; font-size:9px; letter-spacing:2px; text-align:right; text-transform:uppercase; }
+[data-testid="stMetric"] { background:linear-gradient(145deg,#1d1d1c,#151618); border:1px solid #39352d; padding:14px; border-radius:4px; }
+[data-testid="stMetricLabel"] { color:#aaa18f; }
+[data-testid="stMetricValue"] { color:#e4d2aa; font-family:'Cormorant Garamond',serif; }
+.stTabs [data-baseweb="tab-list"] { gap:7px; border-bottom:1px solid #39352d; }
+.stTabs [data-baseweb="tab"] { color:#aaa49a; font-size:12px; }
+.stTabs [aria-selected="true"] { color:#d6bd8b !important; border-bottom-color:#b89a62 !important; }
+div[data-testid="stVerticalBlockBorderWrapper"] { border-color:#39352d; }
 </style>
 """, unsafe_allow_html=True)
 
-st.title("JPS NWBIG INTELLIGENCE")
-st.caption("Independent watch research · Reference-level evidence · Genuine market context")
+st.markdown("""
+<div class="jps-masthead">
+  <div class="jps-topline"><span class="jps-monogram">JPS</span><span>Independent Horology Research</span></div>
+  <div class="jps-edition">Research platform<br>Vol. 01 · 2026</div>
+  <div class="jps-title">JPS <span>WATCH</span> INTELLIGENCE</div>
+  <div class="jps-subtitle">NWBIG · Super Replicas · Genuine Market Intelligence</div>
+  <div class="jps-rule"></div>
+</div>
+""", unsafe_allow_html=True)
 
 try:
     SUPABASE_URL = st.secrets["SUPABASE_URL"].replace("/rest/v1", "").rstrip("/")
