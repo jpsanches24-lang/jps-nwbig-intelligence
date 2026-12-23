@@ -71,6 +71,9 @@ assessments, assessments_error = fetch_table("factory_assessments", order="asses
 observation_relationships, relationships_error = fetch_table("observation_relationships", order="created_at.desc")
 evidence_source_relationships, source_relationships_error = fetch_table("evidence_source_relationships", order="created_at.desc")
 genuine_prices, prices_error = fetch_table("genuine_market_prices", order="observed_at.desc")
+monitoring_targets, monitoring_targets_error = fetch_table("monitoring_targets", order="feed_label.asc")
+monitoring_runs, monitoring_runs_error = fetch_table("monitoring_runs", order="started_at.desc", limit=20)
+monitoring_discoveries, monitoring_discoveries_error = fetch_table("monitoring_discoveries", order="created_at.desc", limit=200)
 
 watch_by_id = {w.get("watch_id"): w for w in watches}
 factory_by_id = {f.get("id"): f for f in factories}
@@ -111,8 +114,8 @@ m2.metric("Fábricas cadastradas", len(factories))
 m3.metric("Versões relacionadas", len(versions))
 m4.metric("Observações com evidência", len(observations))
 
-tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenance, tab_editorial = st.tabs([
-    "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas", "🧠 Inteligência editorial"
+tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenance, tab_editorial, tab_monitoring = st.tabs([
+    "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas", "🧠 Inteligência editorial", "📡 Monitoramento"
 ])
 
 with tab_catalog:
@@ -767,6 +770,69 @@ with tab_editorial:
     st.write("- Registrar observações negativas e contraditórias com o mesmo rigor aplicado às positivas.")
     st.write("- Identificar fontes realmente independentes antes de consolidar confiança.")
     st.write("- Preencher lacunas de caixa, cristal e movimento sem presumir resultados.")
+
+with tab_monitoring:
+    st.subheader("Monitoramento contínuo")
+    st.caption("Descobertas automáticas ficam pendentes de revisão. O sistema não aprova fontes, fábricas ou conclusões automaticamente.")
+
+    if monitoring_targets_error or monitoring_runs_error or monitoring_discoveries_error:
+        st.error("Não foi possível carregar os dados do monitoramento: " + str(monitoring_targets_error or monitoring_runs_error or monitoring_discoveries_error))
+    else:
+        latest = monitoring_runs[0] if monitoring_runs else {}
+        enabled_targets = sum(1 for target in monitoring_targets if target.get("enabled"))
+        failed_targets = sum(1 for target in monitoring_targets if target.get("last_error"))
+        pending_discoveries = sum(1 for item in monitoring_discoveries if item.get("discovery_status") == "linked_needs_review")
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Alvos ativos", enabled_targets)
+        m2.metric("Última execução", latest.get("status", "Ainda não executado"))
+        m3.metric("Descobertas pendentes", pending_discoveries)
+        m4.metric("Alvos com erro", failed_targets)
+
+        st.markdown("### Últimas execuções")
+        run_rows = [{
+            "Início": run.get("started_at"),
+            "Status": run.get("status"),
+            "Alvos": run.get("targets_checked", 0),
+            "Entradas": run.get("entries_seen", 0),
+            "Fontes novas": run.get("sources_created", 0),
+            "Vínculos": run.get("links_created", 0),
+            "Duplicatas": run.get("duplicates_skipped", 0),
+            "Erros": run.get("errors_count", 0),
+            "Resumo": run.get("summary") or ""
+        } for run in monitoring_runs]
+        if run_rows:
+            st.dataframe(run_rows, use_container_width=True, hide_index=True)
+        else:
+            st.info("Nenhuma execução registrada ainda.")
+
+        st.markdown("### Alvos de coleta")
+        target_rows = [{
+            "Referência": watch_by_id.get(target.get("watch_id"), {}).get("reference", "Referência não localizada"),
+            "Feed": target.get("feed_label"),
+            "Ativo": "Sim" if target.get("enabled") else "Não",
+            "Última verificação": target.get("last_checked_at"),
+            "Último sucesso": target.get("last_success_at"),
+            "Erro": target.get("last_error") or ""
+        } for target in monitoring_targets]
+        if target_rows:
+            st.dataframe(target_rows, use_container_width=True, hide_index=True)
+
+        st.markdown("### Descobertas recentes")
+        discovery_rows = []
+        for item in monitoring_discoveries[:100]:
+            watch = watch_by_id.get(item.get("watch_id"), {})
+            discovery_rows.append({
+                "Data": item.get("created_at"),
+                "Referência": watch.get("reference", "não localizada"),
+                "Status": item.get("discovery_status"),
+                "Título": item.get("title"),
+                "Detalhe": item.get("detail") or "",
+                "URL": item.get("discovered_url") or ""
+            })
+        if discovery_rows:
+            st.dataframe(discovery_rows, use_container_width=True, hide_index=True)
+        else:
+            st.info("Ainda não há descobertas registradas.")
 
 st.divider()
 st.caption("JPS NWBIG Intelligence · Pesquisa independente · Avaliações sujeitas a evidências e atualização")
