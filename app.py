@@ -251,7 +251,7 @@ with tab_catalog:
     st.caption(f"{image_count} com imagem · {len(filtered) - image_count} aguardando imagem")
     gallery_columns = st.columns(4)
     for index, watch in enumerate(filtered):
-        with gallery_columns[index % 3]:
+        with gallery_columns[index % 4]:
             with st.container(border=True):
                 if watch.get("primary_image"):
                     st.image(watch["primary_image"], use_container_width=True)
