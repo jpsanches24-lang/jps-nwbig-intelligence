@@ -133,27 +133,32 @@ with tab_catalog:
         term = search.casefold()
         filtered = [w for w in filtered if term in " ".join(str(w.get(k) or "") for k in ("brand", "model", "reference")).casefold()]
     st.caption(f"{len(filtered)} referências encontradas")
-    for watch in filtered:
-        with st.container(border=True):
-            left, right = st.columns([1, 2])
-            with left:
+    st.markdown("### Galeria de referências")
+    st.caption("Visualização em cartões. As imagens são exibidas somente quando existe uma URL cadastrada para a referência.")
+    image_count = sum(1 for w in filtered if w.get("primary_image"))
+    st.caption(f"{image_count} com imagem · {len(filtered) - image_count} aguardando imagem")
+    gallery_columns = st.columns(3)
+    for index, watch in enumerate(filtered):
+        with gallery_columns[index % 3]:
+            with st.container(border=True):
                 if watch.get("primary_image"):
                     st.image(watch["primary_image"], use_container_width=True)
                 else:
-                    st.markdown("### ⌚")
-                    st.caption("Imagem ainda não cadastrada")
-            with right:
-                st.subheader(watch.get("model") or "Modelo sem nome")
-                st.caption(watch.get("brand") or "")
-                st.write(f"**Referência:** {watch.get('reference') or 'Não informada'}")
+                    st.markdown(
+                        "<div style='height:190px;display:flex;align-items:center;justify-content:center;"
+                        "background:linear-gradient(145deg,#202329,#101114);border-radius:8px;"
+                        "border:1px solid #343840;font-size:58px'>⌚</div>",
+                        unsafe_allow_html=True,
+                    )
+                st.markdown(f"**{watch.get('brand') or 'Marca'}**")
+                st.markdown(f"### {watch.get('model') or 'Modelo sem nome'}")
+                st.caption(f"Ref. {watch.get('reference') or 'Não informada'}")
                 if watch.get("movement"):
-                    st.write(f"**Movimento:** {watch['movement']}")
+                    st.caption(f"Movimento: {watch['movement']}")
                 if watch.get("diameter_mm") is not None:
-                    st.write(f"**Diâmetro:** {watch['diameter_mm']} mm")
-                if watch.get("release_year"):
-                    st.write(f"**Ano:** {watch['release_year']}")
-                st.caption(f"Classificação NWBIG: {watch.get('nwbig_status') or 'Não avaliado'}")
-                with st.expander("Detalhes"):
+                    st.caption(f"Diâmetro: {watch['diameter_mm']} mm")
+                st.caption(f"NWBIG: {watch.get('nwbig_status') or 'Não avaliado'}")
+                with st.expander("Ver detalhes"):
                     st.write(watch.get("description") or "Descrição em preparação.")
                     if watch.get("collection"):
                         st.write(f"**Coleção:** {watch['collection']}")
