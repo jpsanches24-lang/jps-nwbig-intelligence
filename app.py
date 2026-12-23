@@ -36,6 +36,20 @@ h1, h2, h3, p, label, span, div { font-family: 'DM Sans', sans-serif; }
 .jps-edition { position:absolute; right:30px; top:25px; display:flex; flex-direction:column; align-items:flex-end; gap:9px; color:#81765f; font-size:9px; letter-spacing:2px; text-align:right; text-transform:uppercase; }
 .jps-motto { color:#d7c49a; font-family:'Cormorant Garamond',serif; font-style:italic; font-size:21px; line-height:1.05; letter-spacing:.2px; text-transform:none; }
 .jps-edition-meta { font-size:8px; line-height:1.6; letter-spacing:1.5px; }
+/* Refined editorial typography */
+h1, h2, h3, [data-testid="stMetricValue"], .jps-title, .jps-motto {
+  font-family:'Cormorant Garamond', Georgia, serif !important;
+}
+h1 { font-weight:500 !important; letter-spacing:.3px; }
+h2 { font-weight:500 !important; letter-spacing:.2px; }
+h3 { font-weight:600 !important; letter-spacing:.15px; }
+.stTabs [data-baseweb="tab"] {
+  font-family:'Cormorant Garamond', Georgia, serif !important;
+  font-size:16px !important; font-weight:600; letter-spacing:.15px;
+}
+[data-testid="stMetricLabel"], [data-testid="stCaptionContainer"] {
+  font-family:'DM Sans', sans-serif !important; letter-spacing:.25px;
+}
 [data-testid="stMetric"] { background:linear-gradient(145deg,#1d1d1c,#151618); border:1px solid #39352d; padding:14px; border-radius:4px; }
 [data-testid="stMetricLabel"] { color:#aaa18f; }
 [data-testid="stMetricValue"] { color:#e4d2aa; font-family:'Cormorant Garamond',serif; }
