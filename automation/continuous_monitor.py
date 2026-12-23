@@ -38,7 +38,9 @@ session.headers.update({"User-Agent": "JPS-NWBIG-ResearchMonitor/1.0 (scheduled 
 
 def rest_get(table, params):
     r = session.get(f"{REST}/{table}", headers=HEADERS, params=params, timeout=30)
-    r.raise_for_status()
+    if not r.ok:
+        # Capture the API error body for diagnosis; never print request headers or secrets.
+        raise RuntimeError(f"Supabase GET {table} HTTP {r.status_code}: {r.text[:1000]}")
     return r.json()
 
 def rest_post(table, payload):
