@@ -41,6 +41,43 @@ h1, h2, h3, p, label, span, div { font-family: 'DM Sans', sans-serif; }
 .stTabs [data-baseweb="tab"] { color:#aaa49a; font-size:12px; }
 .stTabs [aria-selected="true"] { color:#d6bd8b !important; border-bottom-color:#b89a62 !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] { border-color:#39352d; }
+
+/* Responsive layout: preserve the premium identity on phones */
+@media (max-width: 768px) {
+  .block-container { padding: 1rem .75rem 2rem !important; }
+  .jps-masthead { padding: 20px 17px 18px; margin-bottom: 15px; border-radius: 7px; }
+  .jps-masthead:after { right:-28px; top:35px; font-size:105px; }
+  .jps-topline { min-height:48px; gap:8px; letter-spacing:1.5px; }
+  .jps-brandline { gap:10px; }
+  .jps-monogram, .jps-monogram svg { width:48px; height:48px; flex-basis:48px; }
+  .jps-brandcopy { gap:3px; }
+  .jps-brandcopy strong { font-size:10px; letter-spacing:1.5px; line-height:1.25; }
+  .jps-brandcopy small { font-size:8px; letter-spacing:1px; }
+  .jps-edition { position:static; margin:12px 0 0 58px; text-align:left; font-size:8px; letter-spacing:1.2px; line-height:1.6; }
+  .jps-title { margin:17px 0 5px; font-size:clamp(29px,8vw,40px); line-height:1.02; letter-spacing:.3px; overflow-wrap:anywhere; }
+  .jps-subtitle { margin-top:10px; font-size:9px; letter-spacing:1px; line-height:1.6; }
+  .jps-rule { margin-top:15px; }
+  .stTabs [data-baseweb="tab-list"] { gap:3px; overflow-x:auto; flex-wrap:nowrap; scrollbar-width:thin; padding-bottom:3px; }
+  .stTabs [data-baseweb="tab"] { flex:0 0 auto; min-width:max-content; padding:10px 12px; font-size:11px; }
+  div[data-testid="stHorizontalBlock"] { flex-wrap:wrap; gap:.65rem; }
+  div[data-testid="stHorizontalBlock"] > div[data-testid="column"] { flex:1 1 calc(50% - .65rem) !important; min-width:calc(50% - .65rem) !important; width:calc(50% - .65rem) !important; }
+  [data-testid="stMetric"] { padding:10px 9px; min-height:88px; border-radius:7px; }
+  [data-testid="stMetricLabel"] { font-size:10px !important; line-height:1.25; }
+  [data-testid="stMetricValue"] { font-size:25px !important; line-height:1.15; }
+  [data-testid="stMetricDelta"] { font-size:10px !important; }
+  div[data-testid="stVerticalBlockBorderWrapper"] { border-radius:8px; }
+  .stDataFrame, [data-testid="stDataFrame"] { max-width:100%; overflow-x:auto; }
+  h1 { font-size:1.65rem !important; }
+  h2 { font-size:1.35rem !important; }
+  h3 { font-size:1.15rem !important; }
+  button[kind="secondary"], button[kind="primary"] { min-height:42px; }
+}
+@media (max-width: 390px) {
+  .block-container { padding-left:.55rem !important; padding-right:.55rem !important; }
+  .jps-brandcopy strong { font-size:9px; letter-spacing:1px; }
+  .jps-title { font-size:28px; }
+  div[data-testid="stHorizontalBlock"] > div[data-testid="column"] { flex-basis:100% !important; min-width:100% !important; width:100% !important; }
+}
 </style>
 """, unsafe_allow_html=True)
 
