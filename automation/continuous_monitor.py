@@ -40,7 +40,9 @@ def rest_get(table, params):
 
 def rest_post(table, payload):
     r = session.post(f"{REST}/{table}", headers=HEADERS, json=payload, timeout=30)
-    r.raise_for_status()
+    if not r.ok:
+        # Include Supabase response details without ever logging request headers or secrets.
+        raise RuntimeError(f"Supabase POST {table} HTTP {r.status_code}: {r.text[:1000]}")
     data = r.json()
     return data[0] if isinstance(data, list) and data else data
 
