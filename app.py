@@ -788,7 +788,22 @@ with tab_monitoring:
         m3.metric("Descobertas pendentes", pending_discoveries)
         m4.metric("Alvos com erro", failed_targets)
 
-        st.markdown("### Últimas execuções")
+        st.markdown("### Resultado da última execução")
+        if latest:
+            r1, r2, r3, r4, r5 = st.columns(5)
+            r1.metric("Alvos verificados", latest.get("targets_checked", 0))
+            r2.metric("Entradas lidas", latest.get("entries_seen", 0))
+            r3.metric("Fontes novas", latest.get("sources_created", 0))
+            r4.metric("Vínculos criados", latest.get("links_created", 0))
+            r5.metric("Erros", latest.get("errors_count", 0))
+            if latest.get("status") == "completed" and not latest.get("targets_checked"):
+                st.info("Execução concluída sem erros, mas nenhum alvo estava vencido para nova consulta. Cada alvo respeita o intervalo de coleta configurado.")
+            elif latest.get("status") == "completed" and not latest.get("entries_seen"):
+                st.warning("Os alvos consultados responderam, mas não retornaram entradas. Isso valida a execução, não a descoberta de novas evidências.")
+            if latest.get("summary"):
+                st.caption(latest["summary"])
+
+        st.markdown("### Histórico de execuções")
         run_rows = [{
             "Início": run.get("started_at"),
             "Status": run.get("status"),
@@ -797,6 +812,7 @@ with tab_monitoring:
             "Fontes novas": run.get("sources_created", 0),
             "Vínculos": run.get("links_created", 0),
             "Duplicatas": run.get("duplicates_skipped", 0),
+            "Excluídas (Clean)": run.get("clean_excluded", 0),
             "Erros": run.get("errors_count", 0),
             "Resumo": run.get("summary") or ""
         } for run in monitoring_runs]
