@@ -37,9 +37,16 @@ h1, h2, h3, p, label, span, div { font-family: 'DM Sans', sans-serif; }
 .jps-motto { color:#d7c49a; font-family:'Cormorant Garamond',serif; font-style:italic; font-size:21px; line-height:1.05; letter-spacing:.2px; text-transform:none; }
 .jps-edition-meta { font-size:8px; line-height:1.6; letter-spacing:1.5px; }
 /* Refined editorial typography */
-h1, h2, h3, [data-testid="stMetricValue"], .jps-title, .jps-motto {
+h1, h2, h3, [data-testid="stMetricValue"], .jps-motto {
   font-family:'Cormorant Garamond', Georgia, serif !important;
 }
+.jps-title {
+  font-family:'Bodoni Moda','Didot','Bodoni MT',serif !important;
+  font-optical-sizing:auto;
+  font-weight:500 !important;
+  letter-spacing:1.25px;
+}
+.jps-title span { font-family:'Bodoni Moda','Didot','Bodoni MT',serif !important; font-style:italic; font-weight:400 !important; letter-spacing:.35px; }
 h1 { font-weight:500 !important; letter-spacing:.3px; }
 h2 { font-weight:500 !important; letter-spacing:.2px; }
 h3 { font-weight:600 !important; letter-spacing:.15px; }
@@ -72,7 +79,7 @@ div[data-testid="stVerticalBlockBorderWrapper"] { border-color:#39352d; }
   .jps-edition { position:static; margin:12px 0 0 58px; align-items:flex-start; text-align:left; font-size:8px; letter-spacing:1.2px; line-height:1.6; }
   .jps-motto { font-size:18px; }
   .jps-edition-meta { font-size:7px; }
-  .jps-title { margin:17px 0 5px; font-size:clamp(29px,8vw,43px); line-height:1.04; letter-spacing:.1px; overflow-wrap:anywhere; }
+  .jps-title { margin:17px 0 5px; font-family:'Bodoni Moda','Didot','Bodoni MT',serif !important; font-size:clamp(29px,8vw,43px); font-weight:500 !important; line-height:1.04; letter-spacing:.2px; overflow-wrap:anywhere; }
   .jps-subtitle { margin-top:10px; font-size:9px; letter-spacing:1px; line-height:1.6; }
   .jps-rule { margin-top:15px; }
   .stTabs [data-baseweb="tab-list"] { gap:3px; overflow-x:auto; flex-wrap:nowrap; scrollbar-width:thin; padding-bottom:3px; }
