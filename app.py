@@ -127,7 +127,7 @@ st.markdown("""
   <div class="jps-hero-motto"><strong>Know More.</strong><strong>Buy Better.</strong><small>INDEPENDENT HOROLOGY RESEARCH</small></div>
   <div class="jps-hero-rule"></div>
 </div>
-"""
+""", unsafe_allow_html=True)
 
 try:
     SUPABASE_URL = st.secrets["SUPABASE_URL"].replace("/rest/v1", "").rstrip("/")
