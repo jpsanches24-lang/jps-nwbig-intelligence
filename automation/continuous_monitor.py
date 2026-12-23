@@ -16,7 +16,7 @@ SUPABASE_URL = re.sub(r"/rest/v1/?$", "", SUPABASE_URL, flags=re.I).rstrip("/")
 parsed_supabase_url = urlparse(SUPABASE_URL)
 if parsed_supabase_url.scheme not in ("https", "http") or not parsed_supabase_url.netloc:
     raise ValueError("SUPABASE_URL inválida: informe https://<project-ref>.supabase.co")
-SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
+SERVICE_ROLE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip()
 REST = f"{SUPABASE_URL}/rest/v1"
 # Supabase's newer sb_secret_* keys are API gateway secrets, not JWTs.
 # Send them as apikey only; placing one in Authorization: Bearer makes
@@ -29,6 +29,8 @@ HEADERS = {
 if SERVICE_ROLE_KEY.startswith("eyJ"):
     # Legacy service_role keys are JWTs and require the Bearer header.
     HEADERS["Authorization"] = f"Bearer {SERVICE_ROLE_KEY}"
+# Safe diagnostics: never print the key itself or its random portion.
+print(f"Supabase target host: {parsed_supabase_url.netloc}; key type: {SERVICE_ROLE_KEY[:10] if SERVICE_ROLE_KEY.startswith(("sb_secret_", "sb_publishable_")) else ("legacy_jwt" if SERVICE_ROLE_KEY.startswith("eyJ") else "unknown")}; key length: {len(SERVICE_ROLE_KEY)}")
 
 session = requests.Session()
 session.headers.update({"User-Agent": "JPS-NWBIG-ResearchMonitor/1.0 (scheduled public-feed reader)"})
