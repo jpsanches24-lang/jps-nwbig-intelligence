@@ -33,7 +33,9 @@ h1, h2, h3, p, label, span, div { font-family: 'DM Sans', sans-serif; }
 .jps-title span { color:#c3a56e; }
 .jps-subtitle { margin-top:13px; color:#aaa49a; font-size:11px; letter-spacing:2px; text-transform:uppercase; }
 .jps-rule { width:100%; height:1px; margin-top:22px; background:linear-gradient(90deg,#a88d5b,rgba(168,141,91,.15) 75%,transparent); }
-.jps-edition { position:absolute; right:30px; top:31px; color:#81765f; font-size:9px; letter-spacing:2px; text-align:right; text-transform:uppercase; }
+.jps-edition { position:absolute; right:30px; top:25px; display:flex; flex-direction:column; align-items:flex-end; gap:9px; color:#81765f; font-size:9px; letter-spacing:2px; text-align:right; text-transform:uppercase; }
+.jps-motto { color:#d7c49a; font-family:'Cormorant Garamond',serif; font-style:italic; font-size:21px; line-height:1.05; letter-spacing:.2px; text-transform:none; }
+.jps-edition-meta { font-size:8px; line-height:1.6; letter-spacing:1.5px; }
 [data-testid="stMetric"] { background:linear-gradient(145deg,#1d1d1c,#151618); border:1px solid #39352d; padding:14px; border-radius:4px; }
 [data-testid="stMetricLabel"] { color:#aaa18f; }
 [data-testid="stMetricValue"] { color:#e4d2aa; font-family:'Cormorant Garamond',serif; }
@@ -53,7 +55,9 @@ div[data-testid="stVerticalBlockBorderWrapper"] { border-color:#39352d; }
   .jps-brandcopy { gap:3px; }
   .jps-brandcopy strong { font-size:10px; letter-spacing:1.5px; line-height:1.25; }
   .jps-brandcopy small { font-size:8px; letter-spacing:1px; }
-  .jps-edition { position:static; margin:12px 0 0 58px; text-align:left; font-size:8px; letter-spacing:1.2px; line-height:1.6; }
+  .jps-edition { position:static; margin:12px 0 0 58px; align-items:flex-start; text-align:left; font-size:8px; letter-spacing:1.2px; line-height:1.6; }
+  .jps-motto { font-size:18px; }
+  .jps-edition-meta { font-size:7px; }
   .jps-title { margin:17px 0 5px; font-size:clamp(29px,8vw,40px); line-height:1.02; letter-spacing:.3px; overflow-wrap:anywhere; }
   .jps-subtitle { margin-top:10px; font-size:9px; letter-spacing:1px; line-height:1.6; }
   .jps-rule { margin-top:15px; }
@@ -100,7 +104,7 @@ st.markdown("""
       <span class="jps-brandcopy"><strong>INDEPENDENT HOROLOGY RESEARCH</strong><small>Research · Analyse · Decide</small></span>
     </div>
   </div>
-  <div class="jps-edition">Research platform<br>Vol. 01 · 2026</div>
+  <div class="jps-edition"><span class="jps-motto">Know More.<br>Buy Better.</span><span class="jps-edition-meta">Research platform<br>Vol. 01 · 2026</span></div>
   <div class="jps-title">JPS <span>WATCH</span> INTELLIGENCE</div>
   <div class="jps-subtitle">NWBIG · Super Replicas · Genuine Market Intelligence</div>
   <div class="jps-rule"></div>
