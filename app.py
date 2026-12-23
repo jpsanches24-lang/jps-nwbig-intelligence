@@ -19,7 +19,12 @@ h1, h2, h3, p, label, span, div { font-family: 'DM Sans', sans-serif; }
 .jps-masthead { position:relative; overflow:hidden; padding:30px 34px 27px; margin:0 0 25px; border:1px solid #5c503a; border-radius:5px; background:linear-gradient(112deg,rgba(32,30,26,.98),rgba(15,16,18,.98) 62%,rgba(35,30,22,.95)); box-shadow:0 18px 55px rgba(0,0,0,.28); }
 .jps-masthead:before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent 0%,rgba(194,162,103,.07) 50%,transparent 100%); pointer-events:none; }
 .jps-topline { display:flex; align-items:center; gap:14px; color:#bca477; font-size:10px; letter-spacing:3.5px; text-transform:uppercase; font-weight:600; }
-.jps-monogram { display:inline-flex; align-items:center; justify-content:center; width:48px; height:48px; border:1px solid #a88d5b; color:#d7c49a; font-family:'Cormorant Garamond',serif; font-size:25px; letter-spacing:-2px; }
+.jps-monogram { display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; color:#d7c49a; flex:0 0 64px; }
+.jps-monogram svg { width:64px; height:64px; display:block; filter:drop-shadow(0 2px 8px rgba(195,165,110,.18)); }
+.jps-brandline { display:flex; align-items:center; gap:18px; }
+.jps-brandcopy { display:flex; flex-direction:column; gap:5px; }
+.jps-brandcopy strong { color:#d7c49a; font-family:'Cormorant Garamond',serif; font-size:14px; letter-spacing:3px; font-weight:500; }
+.jps-brandcopy small { color:#9d968a; font-size:9px; letter-spacing:2.5px; text-transform:uppercase; }
 .jps-title { margin:17px 0 2px; color:#f1ede4; font-family:'Cormorant Garamond',serif; font-weight:500; font-size:clamp(35px,5vw,59px); line-height:.98; letter-spacing:1.5px; }
 .jps-title span { color:#c3a56e; }
 .jps-subtitle { margin-top:13px; color:#aaa49a; font-size:11px; letter-spacing:2px; text-transform:uppercase; }
@@ -37,7 +42,23 @@ div[data-testid="stVerticalBlockBorderWrapper"] { border-color:#39352d; }
 
 st.markdown("""
 <div class="jps-masthead">
-  <div class="jps-topline"><span class="jps-monogram">JPS</span><span>Independent Horology Research</span></div>
+  <div class="jps-topline">
+    <div class="jps-brandline">
+      <span class="jps-monogram">
+        <svg viewBox="0 0 100 100" role="img" aria-label="JPS monogram">
+          <circle cx="50" cy="50" r="45" fill="none" stroke="#a88d5b" stroke-width="1.2"/>
+          <circle cx="50" cy="50" r="39" fill="none" stroke="#6f5b39" stroke-width=".7"/>
+          <g stroke="#cbb17d" stroke-width="1.4">
+            <path d="M50 8v7 M50 85v7 M8 50h7 M85 50h7 M20.3 20.3l5 5 M74.7 74.7l5 5 M79.7 20.3l-5 5 M25.3 74.7l-5 5"/>
+          </g>
+          <path d="M39 19l5-8 6 5 6-5 5 8" fill="none" stroke="#d7c49a" stroke-width="2" stroke-linejoin="round"/>
+          <text x="50" y="65" text-anchor="middle" fill="#e6d2a5" font-family="Georgia,serif" font-size="30" letter-spacing="-2">JPS</text>
+          <path d="M50 70l-3 9h6z" fill="#c3a56e"/>
+        </svg>
+      </span>
+      <span class="jps-brandcopy"><strong>INDEPENDENT HOROLOGY RESEARCH</strong><small>Research · Analyse · Decide</small></span>
+    </div>
+  </div>
   <div class="jps-edition">Research platform<br>Vol. 01 · 2026</div>
   <div class="jps-title">JPS <span>WATCH</span> INTELLIGENCE</div>
   <div class="jps-subtitle">NWBIG · Super Replicas · Genuine Market Intelligence</div>
