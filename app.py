@@ -850,5 +850,28 @@ with tab_monitoring:
         else:
             st.info("Ainda não há descobertas registradas.")
 
+        st.markdown("### Fila de revisão prioritária")
+        pending_items = [
+            item for item in monitoring_discoveries
+            if item.get("discovery_status") == "linked_needs_review"
+        ]
+        pending_items.sort(key=lambda item: item.get("created_at") or "", reverse=True)
+        if pending_items:
+            st.caption(f"{len(pending_items)} descoberta(s) aguardando conferência. Abra a fonte original e confirme se o conteúdo trata exatamente da referência indicada antes de usar qualquer informação.")
+            for item in pending_items:
+                watch = watch_by_id.get(item.get("watch_id"), {})
+                source = source_by_id.get(item.get("evidence_source_id"), {})
+                ref_label = watch.get("reference") or "Referência não localizada"
+                with st.container(border=True):
+                    st.markdown(f"**{ref_label} · {item.get('title') or 'Fonte sem título'}**")
+                    st.caption(f"Detectada em: {item.get('created_at') or 'data não informada'} · Estado: pendente de revisão editorial")
+                    st.write(item.get("detail") or "Descoberta automática; conteúdo ainda não auditado.")
+                    source_url = source.get("url") or item.get("discovered_url")
+                    if source_url:
+                        st.markdown(f"[Abrir fonte original]({source_url})")
+                    st.caption("Não atribuir fábrica, não criar observação técnica e não considerar esta descoberta como evidência validada antes da leitura.")
+        else:
+            st.success("Não há descobertas automáticas aguardando revisão.")
+
 st.divider()
 st.caption("JPS NWBIG Intelligence · Pesquisa independente · Avaliações sujeitas a evidências e atualização")
