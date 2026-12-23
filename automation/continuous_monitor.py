@@ -98,7 +98,7 @@ def main():
             if last:
                 checked = datetime.fromisoformat(last.replace("Z", "+00:00"))
                 age_minutes = (datetime.now(timezone.utc) - checked).total_seconds() / 60
-                if age_minutes < int(target.get("poll_interval_minutes") or 120):
+                if not target.get("last_error") and age_minutes < int(target.get("poll_interval_minutes") or 120):
                     continue
 
             stats["targets"] += 1
