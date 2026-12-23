@@ -30,7 +30,8 @@ if SERVICE_ROLE_KEY.startswith("eyJ"):
     # Legacy service_role keys are JWTs and require the Bearer header.
     HEADERS["Authorization"] = f"Bearer {SERVICE_ROLE_KEY}"
 # Safe diagnostics: never print the key itself or its random portion.
-print(f"Supabase target host: {parsed_supabase_url.netloc}; key type: {SERVICE_ROLE_KEY[:10] if SERVICE_ROLE_KEY.startswith(("sb_secret_", "sb_publishable_")) else ("legacy_jwt" if SERVICE_ROLE_KEY.startswith("eyJ") else "unknown")}; key length: {len(SERVICE_ROLE_KEY)}")
+key_type = "sb_secret" if SERVICE_ROLE_KEY.startswith("sb_secret_") else ("sb_publishable" if SERVICE_ROLE_KEY.startswith("sb_publishable_") else ("legacy_jwt" if SERVICE_ROLE_KEY.startswith("eyJ") else "unknown"))
+print(f"Supabase target host: {parsed_supabase_url.netloc}; key type: {key_type}; key length: {len(SERVICE_ROLE_KEY)}")
 
 session = requests.Session()
 session.headers.update({"User-Agent": "JPS-NWBIG-ResearchMonitor/1.0 (scheduled public-feed reader)"})
