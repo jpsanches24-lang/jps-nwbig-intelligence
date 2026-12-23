@@ -44,27 +44,6 @@ h1, h2, h3, p, label, span, div { font-family: 'DM Sans', sans-serif; }
 .stTabs [aria-selected="true"] { color:#d6bd8b !important; border-bottom-color:#b89a62 !important; }
 div[data-testid="stVerticalBlockBorderWrapper"] { border-color:#39352d; }
 
-.jps-hero { display:flex; align-items:center; justify-content:space-between; gap:24px; min-height:156px; padding:24px 30px 25px; background:radial-gradient(ellipse at 88% 30%,rgba(151,111,48,.22),transparent 32%),linear-gradient(112deg,#171613,#090a0c 64%,#211b12); }
-.jps-hero-brand { display:flex; align-items:center; gap:22px; min-width:0; }
-.jps-monogram-large, .jps-monogram-large svg { width:112px; height:112px; flex-basis:112px; }
-.jps-hero-copy { min-width:0; }
-.jps-hero-title { color:#d9c49a; font-family:'Cormorant Garamond',serif; font-size:clamp(30px,4.1vw,53px); line-height:1; letter-spacing:1px; white-space:nowrap; }
-.jps-hero-subtitle { margin-top:13px; color:#c4bba9; font-size:10px; letter-spacing:2.2px; line-height:1.7; }
-.jps-hero-subtitle i { color:#c3a56e; font-style:normal; padding:0 5px; }
-.jps-hero-motto { flex:0 0 auto; border-left:1px solid rgba(195,165,110,.55); padding-left:24px; display:flex; flex-direction:column; gap:2px; }
-.jps-hero-motto strong { color:#d7c49a; font-family:'Cormorant Garamond',serif; font-size:24px; font-style:italic; font-weight:500; line-height:1.05; }
-.jps-hero-motto small { margin-top:9px; color:#9d927d; font-size:8px; letter-spacing:1.5px; }
-.jps-hero .jps-hero-rule { position:absolute; left:0; right:0; bottom:0; height:2px; background:linear-gradient(90deg,#c3a56e,rgba(195,165,110,.08)); }
-@media (max-width:768px) {
- .jps-hero { display:block; min-height:0; padding:18px 15px 17px; }
- .jps-hero-brand { gap:12px; }
- .jps-monogram-large, .jps-monogram-large svg { width:62px; height:62px; flex-basis:62px; }
- .jps-hero-title { white-space:normal; font-size:clamp(24px,7vw,34px); line-height:1.02; }
- .jps-hero-subtitle { margin-top:7px; font-size:8px; letter-spacing:.8px; }
- .jps-hero-motto { border-left:0; border-top:1px solid rgba(195,165,110,.4); margin:14px 0 0 74px; padding:9px 0 0; display:flex; flex-direction:row; align-items:baseline; gap:12px; }
- .jps-hero-motto strong { font-size:17px; }
- .jps-hero-motto small { display:none; }
-}
 /* Responsive layout: preserve the premium identity on phones */
 @media (max-width: 768px) {
   .block-container { padding: 1rem .75rem 2rem !important; }
@@ -107,25 +86,28 @@ div[data-testid="stVerticalBlockBorderWrapper"] { border-color:#39352d; }
 """, unsafe_allow_html=True)
 
 st.markdown("""
-<div class="jps-masthead jps-hero">
-  <div class="jps-hero-brand">
-    <span class="jps-monogram jps-monogram-large">
-      <svg viewBox="0 0 100 100" role="img" aria-label="JPS monogram">
-        <circle cx="50" cy="50" r="45" fill="none" stroke="#a88d5b" stroke-width="1.2"/>
-        <circle cx="50" cy="50" r="39" fill="none" stroke="#6f5b39" stroke-width=".7"/>
-        <g stroke="#cbb17d" stroke-width="1.4"><path d="M50 8v7 M50 85v7 M8 50h7 M85 50h7 M20.3 20.3l5 5 M74.7 74.7l5 5 M79.7 20.3l-5 5 M25.3 74.7l-5 5"/></g>
-        <path d="M39 19l5-8 6 5 6-5 5 8" fill="none" stroke="#d7c49a" stroke-width="2" stroke-linejoin="round"/>
-        <text x="50" y="65" text-anchor="middle" fill="#e6d2a5" font-family="Georgia,serif" font-size="30" letter-spacing="-2">JPS</text>
-        <path d="M50 70l-3 9h6z" fill="#c3a56e"/>
-      </svg>
-    </span>
-    <div class="jps-hero-copy">
-      <div class="jps-hero-title">JPS WATCH INTELLIGENCE</div>
-      <div class="jps-hero-subtitle">NWBIG <i>·</i> SUPER REPLICAS <i>·</i> GENUINE MARKET INTELLIGENCE</div>
+<div class="jps-masthead">
+  <div class="jps-topline">
+    <div class="jps-brandline">
+      <span class="jps-monogram">
+        <svg viewBox="0 0 100 100" role="img" aria-label="JPS monogram">
+          <circle cx="50" cy="50" r="45" fill="none" stroke="#a88d5b" stroke-width="1.2"/>
+          <circle cx="50" cy="50" r="39" fill="none" stroke="#6f5b39" stroke-width=".7"/>
+          <g stroke="#cbb17d" stroke-width="1.4">
+            <path d="M50 8v7 M50 85v7 M8 50h7 M85 50h7 M20.3 20.3l5 5 M74.7 74.7l5 5 M79.7 20.3l-5 5 M25.3 74.7l-5 5"/>
+          </g>
+          <path d="M39 19l5-8 6 5 6-5 5 8" fill="none" stroke="#d7c49a" stroke-width="2" stroke-linejoin="round"/>
+          <text x="50" y="65" text-anchor="middle" fill="#e6d2a5" font-family="Georgia,serif" font-size="30" letter-spacing="-2">JPS</text>
+          <path d="M50 70l-3 9h6z" fill="#c3a56e"/>
+        </svg>
+      </span>
+      <span class="jps-brandcopy"><strong>INDEPENDENT HOROLOGY RESEARCH</strong><small>Research · Analyse · Decide</small></span>
     </div>
   </div>
-  <div class="jps-hero-motto"><strong>Know More.</strong><strong>Buy Better.</strong><small>INDEPENDENT HOROLOGY RESEARCH</small></div>
-  <div class="jps-hero-rule"></div>
+  <div class="jps-edition"><span class="jps-motto">Know More.<br>Buy Better.</span><span class="jps-edition-meta">Research platform<br>Vol. 01 · 2026</span></div>
+  <div class="jps-title">JPS <span>WATCH</span> INTELLIGENCE</div>
+  <div class="jps-subtitle">NWBIG · Super Replicas · Genuine Market Intelligence</div>
+  <div class="jps-rule"></div>
 </div>
 """, unsafe_allow_html=True)
 
