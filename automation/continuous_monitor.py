@@ -85,8 +85,9 @@ def main():
     now = datetime.now(timezone.utc).isoformat()
     run = rest_post("monitoring_runs", {"status": "running"})
     run_id = run["id"]
-    stats = {"targets": 0, "entries": 0, "sources": 0, "links": 0, "duplicates": 0, "clean": 0, "errors": 0}
+    stats = {"targets": 0, "feeds_ok": 0, "feeds_empty": 0, "entries": 0, "sources": 0, "links": 0, "duplicates": 0, "clean": 0, "errors": 0}
     errors = []
+    feed_diagnostics = []
 
     targets = rest_get("monitoring_targets", {"select": "id,watch_id,feed_url,feed_label,source_type,poll_interval_minutes,last_checked_at", "enabled": "eq.true", "limit": "500"})
     watch_rows = rest_get("watch_references", {"select": "id,reference", "limit": "2000"})
@@ -101,9 +102,16 @@ def main():
                     continue
 
             stats["targets"] += 1
-            feed = feedparser.parse(target["feed_url"])
+            feed_response = session.get(target["feed_url"], timeout=30, headers={"Accept": "application/atom+xml, application/rss+xml, application/xml, text/xml"})
+            feed_response.raise_for_status()
+            feed = feedparser.parse(feed_response.content)
             if getattr(feed, "bozo", False) and not feed.entries:
-                raise RuntimeError("Feed inválido ou indisponível")
+                raise RuntimeError(f"Feed inválido (HTTP {feed_response.status_code}): {str(getattr(feed, 'bozo_exception', 'parse error'))[:180]}")
+            stats["feeds_ok"] += 1
+            if not feed.entries:
+                stats["feeds_empty"] += 1
+            if len(feed_diagnostics) < 8:
+                feed_diagnostics.append(f"{target.get('feed_label', 'feed')}: HTTP {feed_response.status_code}, {len(feed.entries)} entradas")
             reference = references_by_id.get(target["watch_id"])
             watch_id = target["watch_id"]
             if not reference:
@@ -205,8 +213,8 @@ def main():
 
     status = "completed" if stats["errors"] == 0 else ("partial" if stats["targets"] else "failed")
     summary = (
-        f"Alvos verificados: {stats['targets']}; entradas lidas: {stats['entries']}; "
-        f"fontes novas: {stats['sources']}; vínculos pendentes: {stats['links']}; "
+        f"Alvos verificados: {stats['targets']}; feeds HTTP OK: {stats['feeds_ok']}; feeds vazios: {stats['feeds_empty']}; "
+        f"entradas lidas: {stats['entries']}; fontes novas: {stats['sources']}; vínculos pendentes: {stats['links']}; "
         f"duplicatas: {stats['duplicates']}; Clean excluídas: {stats['clean']}; "
         f"erros: {stats['errors']}."
     )
@@ -223,6 +231,8 @@ def main():
         "summary": summary + ((" " + " | ".join(errors)) if errors else "")
     })
     print(summary)
+    if feed_diagnostics:
+        print("Diagnóstico de feeds: " + " | ".join(feed_diagnostics))
     if errors:
         print("Erros: " + " | ".join(errors))
 
