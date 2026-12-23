@@ -16,7 +16,11 @@ st.markdown("""
 h1, h2, h3, p, label, span, div { font-family: 'DM Sans', sans-serif; }
 [data-testid="stHeader"] { background: transparent; }
 .block-container { padding-top: 2rem; max-width: 1500px; }
-.jps-masthead { position:relative; overflow:hidden; padding:30px 34px 27px; margin:0 0 25px; border:1px solid #5c503a; border-radius:5px; background:linear-gradient(112deg,rgba(32,30,26,.98),rgba(15,16,18,.98) 62%,rgba(35,30,22,.95)); box-shadow:0 18px 55px rgba(0,0,0,.28); }
+.jps-masthead { position:relative; overflow:hidden; padding:30px 34px 27px; margin:0 0 22px; border:1px solid #66543a; border-radius:8px; background:radial-gradient(ellipse at 88% 20%,rgba(151,111,48,.20),transparent 34%),linear-gradient(112deg,rgba(29,27,23,.99),rgba(10,11,13,.99) 62%,rgba(30,25,18,.98)); box-shadow:0 18px 55px rgba(0,0,0,.38),inset 0 0 35px rgba(190,151,82,.035); }
+.jps-masthead:after { content:'✧'; position:absolute; right:5%; top:5px; color:rgba(199,164,101,.14); font-size:150px; line-height:1; pointer-events:none; }
+.jps-masthead > * { position:relative; z-index:1; }
+.jps-topline { min-height:66px; }
+.jps-title { margin:17px 0 2px; color:#f1ede4; font-family:'Cormorant Garamond',serif; font-weight:500; font-size:clamp(35px,5vw,59px); line-height:.98; letter-spacing:1.5px; text-shadow:0 2px 18px rgba(198,164,101,.10); }
 .jps-masthead:before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent 0%,rgba(194,162,103,.07) 50%,transparent 100%); pointer-events:none; }
 .jps-topline { display:flex; align-items:center; gap:14px; color:#bca477; font-size:10px; letter-spacing:3.5px; text-transform:uppercase; font-weight:600; }
 .jps-monogram { display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; color:#d7c49a; flex:0 0 64px; }
@@ -149,11 +153,16 @@ def category_evidence_gate(version_id, category):
     firsthand = any(obs.get("evidence_level") in ("firsthand", "documented_test") for obs in relevant)
     return len(relevant) >= 3 and len(origins) >= 2 and firsthand, len(relevant), len(origins), firsthand
 
+# Visão executiva — indicadores calculados a partir dos registros reais
+pending_discoveries_count = sum(1 for item in monitoring_discoveries if item.get("discovery_status") == "linked_needs_review")
+active_monitoring_count = sum(1 for target in monitoring_targets if target.get("enabled"))
+monitoring_error_count = sum(1 for target in monitoring_targets if target.get("last_error"))
 m1, m2, m3, m4 = st.columns(4)
-m1.metric("Referências no catálogo", len(watches))
-m2.metric("Fábricas cadastradas", len(factories))
-m3.metric("Versões relacionadas", len(versions))
-m4.metric("Observações com evidência", len(observations))
+m1.metric("Referências catalogadas", len(watches))
+m2.metric("Fontes monitoradas", active_monitoring_count)
+m3.metric("Descobertas pendentes", pending_discoveries_count)
+m4.metric("Alvos com erro", monitoring_error_count)
+st.markdown("<div class='jps-rule' style='margin:18px 0 22px'></div>", unsafe_allow_html=True)
 
 tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenance, tab_editorial, tab_monitoring = st.tabs([
     "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas", "🧠 Inteligência editorial", "📡 Monitoramento"
@@ -174,11 +183,11 @@ with tab_catalog:
         term = search.casefold()
         filtered = [w for w in filtered if term in " ".join(str(w.get(k) or "") for k in ("brand", "model", "reference")).casefold()]
     st.caption(f"{len(filtered)} referências encontradas")
-    st.markdown("### Galeria de referências")
-    st.caption("Visualização em cartões. As imagens são exibidas somente quando existe uma URL cadastrada para a referência.")
+    st.markdown("### Catálogo de referências")
+    st.caption("Pesquisa visual por referência genuína. Imagens aparecem somente quando há URL cadastrada e vinculada ao registro.")
     image_count = sum(1 for w in filtered if w.get("primary_image"))
     st.caption(f"{image_count} com imagem · {len(filtered) - image_count} aguardando imagem")
-    gallery_columns = st.columns(3)
+    gallery_columns = st.columns(4)
     for index, watch in enumerate(filtered):
         with gallery_columns[index % 3]:
             with st.container(border=True):
