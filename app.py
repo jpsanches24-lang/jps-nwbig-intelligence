@@ -469,15 +469,6 @@ with tab_catalog:
     } for watch in page_items]
     st.dataframe(compact_rows, use_container_width=True, hide_index=True)
     st.caption("Abra uma marca na página principal para visualizar as fotos dentro dos cartões de suas referências.")
-                        for card_link in card_links:
-                            card_source = source_by_id.get(card_link.get("evidence_source_id"), {})
-                            if card_source.get("url"):
-                                st.markdown(f"- [{card_source.get('title') or 'Abrir fonte original'}]({card_source['url']})")
-                                shown_sources += 1
-                            if shown_sources >= 5:
-                                break
-                    else:
-                        st.caption("Fontes específicas desta referência ainda não vinculadas.")
 
 with tab_factories:
     st.subheader("Diretório de fábricas")
