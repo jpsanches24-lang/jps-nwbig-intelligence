@@ -239,6 +239,17 @@ aliases_by_factory = defaultdict(list)
 for alias in aliases:
     aliases_by_factory[alias.get("factory_id")].append(alias)
 
+# Índices em memória evitam varrer todas as observações para cada relógio.
+observations_by_version = defaultdict(list)
+for observation in observations:
+    observations_by_version[observation.get("factory_model_version_id")].append(observation)
+assessments_by_version = defaultdict(list)
+for assessment in assessments:
+    assessments_by_version[assessment.get("factory_model_version_id")].append(assessment)
+versions_by_watch = defaultdict(list)
+for version in versions:
+    versions_by_watch[version.get("watch_id")].append(version)
+
 def source_origin(source):
     origin = (source or {}).get("author_or_community")
     if origin:
@@ -264,12 +275,12 @@ def category_evidence_gate(version_id, category):
 
 def reference_intelligence(watch):
     watch_id = watch.get("watch_id")
-    watch_versions = [v for v in versions if v.get("watch_id") == watch_id]
+    watch_versions = versions_by_watch.get(watch_id, [])
     candidates = []
     classification_text = [str(watch.get("nwbig_status") or ""), str(watch.get("description") or "")]
     for version in watch_versions:
         factory = factory_by_id.get(version.get("factory_id"), {})
-        version_obs = [o for o in observations if o.get("factory_model_version_id") == version.get("id")]
+        version_obs = observations_by_version.get(version.get("id"), [])
         evidence = []
         positive_count = 0
         for obs in version_obs:
@@ -288,8 +299,8 @@ def reference_intelligence(watch):
         if (evidence and factory.get("name")
                 and version.get("status") not in ("discontinued", "inactive")
                 and factory.get("status") not in ("discontinued", "inactive")):
-            scores = [float(a.get("score")) for a in assessments
-                      if a.get("factory_model_version_id") == version.get("id") and a.get("score") is not None]
+            scores = [float(a.get("score")) for a in assessments_by_version.get(version.get("id"), [])
+                      if a.get("score") is not None]
             # Exibir a fábrica mais mencionada nas evidências disponíveis,
             # sem transformar volume de menções em garantia de qualidade.
             candidates.append({
@@ -320,7 +331,7 @@ def reference_intelligence(watch):
                  or source_by_id.get(obs.get("evidence_source_id"), {}).get("title")
                  or source_by_id.get(obs.get("evidence_source_id"), {}).get("source_name"))
             and source_by_id.get(obs.get("evidence_source_id"), {}).get("audit_status") not in ("inaccessible", "mismatch")
-            for obs in observations
+            for obs in observations_by_version.get(version.get("id"), [])
         )
         if not version_has_evidence:
             continue
