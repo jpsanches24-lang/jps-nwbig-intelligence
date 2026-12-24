@@ -135,16 +135,9 @@ def main():
 
                 # Matching automatico estrito: somente o titulo, nunca resumo ou URL.
                 searchable = title
-                if re.search(r"\bclean\b", searchable, re.I):
-                    stats["clean"] += 1
-                    rest_post("monitoring_discoveries", {
-                        "run_id": run_id, "target_id": target["id"], "watch_id": watch_id,
-                        "title": title, "discovered_url": url, "published_at": published_at,
-                        "discovery_status": "excluded_clean",
-                        "detail": "Excluído da análise por regra editorial permanente; registro histórico preservado."
-                    })
-                    continue
-
+                # Não excluir títulos que contenham "Clean": Clean é também o nome
+                # de uma fábrica relevante no mercado de réplicas. A correspondência
+                # continua restrita à referência exata no título.
                 if not contains_exact_reference(searchable, reference):
                     rest_post("monitoring_discoveries", {
                         "run_id": run_id, "target_id": target["id"], "watch_id": watch_id,
