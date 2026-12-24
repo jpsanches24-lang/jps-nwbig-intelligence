@@ -226,6 +226,29 @@ m3.metric("Descobertas pendentes", pending_discoveries_count)
 m4.metric("Alvos com erro", monitoring_error_count)
 st.markdown("<div class='jps-rule' style='margin:18px 0 22px'></div>", unsafe_allow_html=True)
 
+# Galeria visual na página inicial: usa exclusivamente imagens já cadastradas
+# em catalog_overview.primary_image; não cria URLs nem presume imagens.
+st.markdown("## Referências em destaque")
+st.caption("Galeria do catálogo · imagens vinculadas às referências genuínas")
+home_image_count = sum(1 for item in watches if item.get("primary_image"))
+st.caption(f"{len(watches)} referências no catálogo · {home_image_count} com imagem cadastrada · {len(watches) - home_image_count} aguardando imagem")
+home_gallery_columns = st.columns(4)
+for home_index, home_watch in enumerate(watches):
+    with home_gallery_columns[home_index % 4]:
+        with st.container(border=True):
+            if home_watch.get("primary_image"):
+                st.image(home_watch["primary_image"], use_container_width=True)
+            else:
+                st.markdown(
+                    "<div style='height:190px;display:flex;align-items:center;justify-content:center;"
+                    "background:linear-gradient(145deg,#202329,#101114);border-radius:8px;"
+                    "border:1px solid #343840;font-size:58px'>⌚</div>",
+                    unsafe_allow_html=True,
+                )
+            st.markdown(f"**{home_watch.get('brand') or 'Marca'}**")
+            st.markdown(f"**{home_watch.get('model') or 'Modelo sem nome'}**")
+            st.caption(f"Ref. {home_watch.get('reference') or 'Não informada'}")
+
 tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenance, tab_editorial, tab_monitoring = st.tabs([
     "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas", "🧠 Inteligência editorial", "📡 Monitoramento"
 ])
