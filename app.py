@@ -266,11 +266,21 @@ def reference_intelligence(watch):
         item["score"] if item["score"] is not None else item["positive"],
         item["evidence_count"]
     ), reverse=True)
-    combined = " ".join(classification_text).casefold()
-    if "nwbig" in combined:
+    # A classificação deve vir de um rótulo editorial explícito da versão,
+    # nunca da mera ocorrência de "NWBIG" ou "Super Rep" em texto livre.
+    tiers = set()
+    for version in watch_versions:
+        label = str(version.get("version_label") or "").strip().casefold()
+        if label.startswith("nwbig —") or label.startswith("nwbig -"):
+            tiers.add("NWBIG")
+        elif label.startswith("super rep —") or label.startswith("super rep -"):
+            tiers.add("Super Rep")
+    if tiers == {"NWBIG"}:
         classification = "NWBIG"
-    elif "super rep" in combined or "super-rep" in combined or "superrep" in combined:
+    elif tiers == {"Super Rep"}:
         classification = "Super Rep"
+    elif len(tiers) > 1:
+        classification = "Classificação divergente"
     else:
         classification = "Não classificado"
     return classification, (candidates[0] if candidates else None)
