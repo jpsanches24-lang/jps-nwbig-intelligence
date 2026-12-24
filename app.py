@@ -209,11 +209,64 @@ def source_origin(source):
     return None
 
 def category_evidence_gate(version_id, category):
+    # Regra editorial atual: uma única fonte comunitária relevante já pode ser exibida.
+    # A quantidade de fontes e o nível da evidência continuam visíveis para contextualizar.
     relevant = [obs for obs in observations if obs.get("factory_model_version_id") == version_id and obs.get("category") == category]
     linked_sources = [source_by_id.get(obs.get("evidence_source_id"), {}) for obs in relevant]
     origins = {source_origin(src) for src in linked_sources if source_origin(src)}
     firsthand = any(obs.get("evidence_level") in ("firsthand", "documented_test") for obs in relevant)
-    return len(relevant) >= 3 and len(origins) >= 2 and firsthand, len(relevant), len(origins), firsthand
+    has_source = any(src.get("url") or src.get("title") or src.get("source_name") for src in linked_sources)
+    return len(relevant) >= 1 and has_source, len(relevant), len(origins), firsthand
+
+
+def reference_intelligence(watch):
+    watch_id = watch.get("watch_id")
+    watch_versions = [v for v in versions if v.get("watch_id") == watch_id]
+    candidates = []
+    classification_text = [str(watch.get("nwbig_status") or ""), str(watch.get("description") or "")]
+    for version in watch_versions:
+        factory = factory_by_id.get(version.get("factory_id"), {})
+        version_obs = [o for o in observations if o.get("factory_model_version_id") == version.get("id")]
+        evidence = []
+        positive_count = 0
+        for obs in version_obs:
+            src = source_by_id.get(obs.get("evidence_source_id"), {})
+            if not (src.get("url") or src.get("title") or src.get("source_name")):
+                continue
+            if src.get("audit_status") in ("inaccessible", "mismatch"):
+                continue
+            evidence.append((obs, src))
+            if obs.get("sentiment") == "positive":
+                positive_count += 1
+            classification_text.extend([str(obs.get("claim") or ""), str(src.get("title") or ""), str(src.get("source_name") or "")])
+        classification_text.append(str(version.get("version_label") or ""))
+        if evidence and factory.get("name"):
+            scores = [float(a.get("score")) for a in assessments
+                      if a.get("factory_model_version_id") == version.get("id") and a.get("score") is not None]
+            candidates.append({
+                "factory": factory.get("name"),
+                "score": sum(scores) / len(scores) if scores else None,
+                "positive": positive_count,
+                "evidence_count": len(evidence),
+                "sources": list(dict.fromkeys(
+                    src.get("author_or_community") or src.get("title") or src.get("source_name")
+                    for _, src in evidence
+                    if src.get("author_or_community") or src.get("title") or src.get("source_name")
+                )),
+            })
+    candidates.sort(key=lambda item: (
+        item["score"] is not None,
+        item["score"] if item["score"] is not None else item["positive"],
+        item["evidence_count"]
+    ), reverse=True)
+    combined = " ".join(classification_text).casefold()
+    if "nwbig" in combined:
+        classification = "NWBIG"
+    elif "super rep" in combined or "super-rep" in combined or "superrep" in combined:
+        classification = "Super Rep"
+    else:
+        classification = "Não classificado"
+    return classification, (candidates[0] if candidates else None)
 
 # Visão executiva — indicadores calculados a partir dos registros reais
 pending_discoveries_count = sum(1 for item in monitoring_discoveries if item.get("discovery_status") == "linked_needs_review")
@@ -248,6 +301,23 @@ for home_index, home_watch in enumerate(watches):
             st.markdown(f"**{home_watch.get('brand') or 'Marca'}**")
             st.markdown(f"**{home_watch.get('model') or 'Modelo sem nome'}**")
             st.caption(f"Ref. {home_watch.get('reference') or 'Não informada'}")
+            home_classification, home_best = reference_intelligence(home_watch)
+            if home_best:
+                st.markdown(f"**Melhor fabricante reportada:** {home_best['factory']}")
+                if home_best["score"] is not None:
+                    st.caption(f"Avaliação média cadastrada: {home_best['score']:.1f}/10")
+                else:
+                    st.caption(f"{home_best['positive']} relato(s) positivo(s) · {home_best['evidence_count']} evidência(s)")
+                if home_best["sources"]:
+                    st.caption("Fonte(s): " + " · ".join(home_best["sources"][:2]))
+            else:
+                st.caption("Melhor fabricante: aguardando evidência vinculada")
+            if home_classification == "NWBIG":
+                st.success("Classificação comunitária: NWBIG")
+            elif home_classification == "Super Rep":
+                st.info("Classificação comunitária: Super Rep")
+            else:
+                st.caption("Classificação: ainda não localizada nas fontes cadastradas")
 
 tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenance, tab_editorial, tab_monitoring = st.tabs([
     "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas", "🧠 Inteligência editorial", "📡 Monitoramento"
@@ -540,12 +610,11 @@ with tab_compare:
                                 })
                             else:
                                 withheld_scores.append(
-                                    str(assessment.get("category")) + ": " + str(count) + "/3 evidências, "
-                                    + str(origin_count) + "/2 origens, firsthand/teste documentado: "
-                                    + ("sim" if has_firsthand else "não")
+                                    str(assessment.get("category")) + ": sem fonte vinculada ("
+                                    + str(count) + " observação(ões), " + str(origin_count) + " origem(ns))"
                                 )
                         if eligible_scores:
-                            st.markdown("**Avaliações que passaram pelo critério mínimo de evidência**")
+                            st.markdown("**Avaliações com pelo menos uma fonte vinculada**")
                             st.dataframe(eligible_scores, use_container_width=True, hide_index=True)
                         if withheld_scores:
                             st.warning("Avaliação não exibida como resultado comparativo: o mínimo de evidência não foi atingido.\n\n" + "\n".join("- " + item for item in withheld_scores))
