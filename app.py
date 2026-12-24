@@ -301,9 +301,9 @@ st.markdown("<div class='jps-rule' style='margin:18px 0 22px'></div>", unsafe_al
 st.markdown("## Referências em destaque")
 st.caption("Galeria do catálogo · imagens vinculadas às referências genuínas")
 home_image_count = sum(1 for item in watches if item.get("primary_image"))
-st.caption(f"{len(watches)} referências no catálogo · {home_image_count} com imagem cadastrada · {len(watches) - home_image_count} aguardando imagem")
+st.caption(f"{len(watches)} referências no catálogo · {home_image_count} com imagem cadastrada · {len(watches) - home_image_count} aguardando imagem · exibindo 12 destaques")
 home_gallery_columns = st.columns(4)
-for home_index, home_watch in enumerate(watches):
+for home_index, home_watch in enumerate(watches[:12]):
     with home_gallery_columns[home_index % 4]:
         with st.container(border=True):
             if home_watch.get("primary_image"):
@@ -342,25 +342,44 @@ tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenanc
 
 with tab_catalog:
     st.subheader("Catálogo de relógios")
-    c1, c2 = st.columns([2, 1])
+    c1, c2, c3 = st.columns([2, 1, 1])
     with c1:
-        search = st.text_input("Pesquisar marca, modelo ou referência", placeholder="Ex.: Submariner, Nautilus, 126610LN", key="catalog_search")
+        search = st.text_input("Pesquisar marca, modelo, coleção, movimento ou referência", placeholder="Ex.: Submariner, Nautilus, 126610LN", key="catalog_search")
     with c2:
         brand_options = ["Todas"] + sorted({w.get("brand", "") for w in watches if w.get("brand")})
         selected_brand = st.selectbox("Marca", brand_options)
+    with c3:
+        collection_options = ["Todas"] + sorted({w.get("collection", "") for w in watches if w.get("collection")})
+        selected_collection = st.selectbox("Coleção", collection_options)
     filtered = watches
     if selected_brand != "Todas":
         filtered = [w for w in filtered if w.get("brand") == selected_brand]
+    if selected_collection != "Todas":
+        filtered = [w for w in filtered if w.get("collection") == selected_collection]
     if search:
         term = search.casefold()
-        filtered = [w for w in filtered if term in " ".join(str(w.get(k) or "") for k in ("brand", "model", "reference")).casefold()]
-    st.caption(f"{len(filtered)} referências encontradas")
+        searchable_fields = ("brand", "model", "reference", "collection", "movement", "description")
+        filtered = [w for w in filtered if term in " ".join(str(w.get(k) or "") for k in searchable_fields).casefold()]
+    sort_mode = st.selectbox("Ordenar resultados", ["Marca e referência", "Marca e modelo", "Referência (A–Z)"])
+    if sort_mode == "Marca e modelo":
+        filtered = sorted(filtered, key=lambda w: (str(w.get("brand") or ""), str(w.get("model") or ""), str(w.get("reference") or "")))
+    elif sort_mode == "Referência (A–Z)":
+        filtered = sorted(filtered, key=lambda w: str(w.get("reference") or ""))
+    else:
+        filtered = sorted(filtered, key=lambda w: (str(w.get("brand") or ""), str(w.get("reference") or "")))
+    total_filtered = len(filtered)
+    page_size = 36
+    total_pages = max(1, (total_filtered + page_size - 1) // page_size)
+    page = st.number_input("Página", min_value=1, max_value=total_pages, value=1, step=1, key="catalog_page")
+    start = (int(page) - 1) * page_size
+    page_items = filtered[start:start + page_size]
+    st.caption(f"{total_filtered} referências encontradas · página {int(page)} de {total_pages} · exibindo {len(page_items)}")
     st.markdown("### Catálogo de referências")
-    st.caption("Pesquisa visual por referência genuína. Imagens aparecem somente quando há URL cadastrada e vinculada ao registro.")
+    st.caption("Pesquisa por marca, modelo, coleção, movimento ou código exato. As imagens são vinculadas individualmente a cada referência.")
     image_count = sum(1 for w in filtered if w.get("primary_image"))
-    st.caption(f"{image_count} com imagem · {len(filtered) - image_count} aguardando imagem")
+    st.caption(f"{image_count} com imagem · {total_filtered - image_count} aguardando imagem")
     gallery_columns = st.columns(4)
-    for index, watch in enumerate(filtered):
+    for index, watch in enumerate(page_items):
         with gallery_columns[index % 4]:
             with st.container(border=True):
                 if watch.get("primary_image"):
