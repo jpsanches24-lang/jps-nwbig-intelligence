@@ -184,7 +184,11 @@ def fetch_all_tables():
 
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(max_workers=10) as pool:
-        results = dict(pool.map(load_one, specs.items()))
+        loaded = list(pool.map(load_one, specs.items()))
+
+    # load_one retorna (chave, dados, erro); convertemos explicitamente
+    # para chave -> (dados, erro), evitando ValueError ao montar o dict.
+    results = {key: (rows, error) for key, rows, error in loaded}
 
     data = {key: results[key][0] for key in specs}
     errors = {key: results[key][1] for key in specs}
