@@ -417,6 +417,19 @@ with tab_catalog:
                     st.write(f"**Diâmetro:** {str(watch.get('diameter_mm')) + ' mm' if watch.get('diameter_mm') is not None else 'Não informado'}")
                     st.write(f"**Ano:** {watch.get('release_year') or 'Não informado'}")
                     st.caption("Dados ausentes permanecem identificados como não informados; nenhuma especificação é presumida.")
+                    card_links = links_by_watch.get(watch.get("watch_id"), [])
+                    if card_links:
+                        st.markdown("**Fontes vinculadas à referência**")
+                        shown_sources = 0
+                        for card_link in card_links:
+                            card_source = source_by_id.get(card_link.get("evidence_source_id"), {})
+                            if card_source.get("url"):
+                                st.markdown(f"- [{card_source.get('title') or 'Abrir fonte original'}]({card_source['url']})")
+                                shown_sources += 1
+                            if shown_sources >= 5:
+                                break
+                    else:
+                        st.caption("Fontes específicas desta referência ainda não vinculadas.")
 
 with tab_factories:
     st.subheader("Diretório de fábricas")
