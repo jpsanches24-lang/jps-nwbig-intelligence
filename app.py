@@ -342,7 +342,7 @@ tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenanc
 
 with tab_catalog:
     st.subheader("Catálogo de relógios")
-    c1, c2, c3 = st.columns([2, 1, 1])
+    c1, c2, c3, c4 = st.columns([2, 1, 1, 1])
     with c1:
         search = st.text_input("Pesquisar marca, modelo, coleção, movimento ou referência", placeholder="Ex.: Submariner, Nautilus, 126610LN", key="catalog_search")
     with c2:
@@ -351,11 +351,17 @@ with tab_catalog:
     with c3:
         collection_options = ["Todas"] + sorted({w.get("collection", "") for w in watches if w.get("collection")})
         selected_collection = st.selectbox("Coleção", collection_options)
+    with c4:
+        image_filter = st.selectbox("Imagem", ["Todas", "Com imagem", "Sem imagem"])
     filtered = watches
     if selected_brand != "Todas":
         filtered = [w for w in filtered if w.get("brand") == selected_brand]
     if selected_collection != "Todas":
         filtered = [w for w in filtered if w.get("collection") == selected_collection]
+    if image_filter == "Com imagem":
+        filtered = [w for w in filtered if w.get("primary_image")]
+    elif image_filter == "Sem imagem":
+        filtered = [w for w in filtered if not w.get("primary_image")]
     if search:
         term = search.casefold()
         searchable_fields = ("brand", "model", "reference", "collection", "movement", "description")
@@ -398,11 +404,19 @@ with tab_catalog:
                     st.caption(f"Movimento: {watch['movement']}")
                 if watch.get("diameter_mm") is not None:
                     st.caption(f"Diâmetro: {watch['diameter_mm']} mm")
+                if watch.get("release_year") is not None:
+                    st.caption(f"Ano de lançamento: {watch['release_year']}")
                 st.caption(f"NWBIG: {watch.get('nwbig_status') or 'Não avaliado'}")
-                with st.expander("Ver detalhes"):
+                with st.expander("Ficha da referência"):
                     st.write(watch.get("description") or "Descrição em preparação.")
-                    if watch.get("collection"):
-                        st.write(f"**Coleção:** {watch['collection']}")
+                    st.write(f"**Marca:** {watch.get('brand') or 'Não informada'}")
+                    st.write(f"**Modelo:** {watch.get('model') or 'Não informado'}")
+                    st.write(f"**Referência:** {watch.get('reference') or 'Não informada'}")
+                    st.write(f"**Coleção:** {watch.get('collection') or 'Não informada'}")
+                    st.write(f"**Movimento:** {watch.get('movement') or 'Não informado'}")
+                    st.write(f"**Diâmetro:** {str(watch.get('diameter_mm')) + ' mm' if watch.get('diameter_mm') is not None else 'Não informado'}")
+                    st.write(f"**Ano:** {watch.get('release_year') or 'Não informado'}")
+                    st.caption("Dados ausentes permanecem identificados como não informados; nenhuma especificação é presumida.")
 
 with tab_factories:
     st.subheader("Diretório de fábricas")
