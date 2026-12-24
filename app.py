@@ -339,10 +339,14 @@ def reference_intelligence(watch):
             tiers.add("NWBIG")
         elif label.startswith("super rep —") or label.startswith("super rep -"):
             tiers.add("Super Rep")
+        elif label.startswith("replica —") or label.startswith("replica -"):
+            tiers.add("Replica")
     if tiers == {"NWBIG"}:
         classification = "NWBIG"
     elif tiers == {"Super Rep"}:
         classification = "Super Rep"
+    elif tiers == {"Replica"}:
+        classification = "Replica"
     elif len(tiers) > 1:
         classification = "Classificação divergente"
     else:
