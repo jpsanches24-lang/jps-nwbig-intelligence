@@ -146,6 +146,7 @@ HEADERS = {
     "Accept-Profile": "public",
 }
 
+@st.cache_data(ttl=300, show_spinner=False)
 def fetch_table(table, select="*", order=None, limit=1000):
     params = {"select": select, "limit": limit}
     if order:
@@ -155,7 +156,7 @@ def fetch_table(table, select="*", order=None, limit=1000):
             f"{BASE_URL}/{table}",
             headers=HEADERS,
             params=params,
-            timeout=25,
+            timeout=12,
         )
         if response.status_code != 200:
             return [], f"{response.status_code}: {response.text[:300]}"
@@ -453,46 +454,21 @@ with tab_catalog:
     page_items = filtered[start:start + page_size]
     st.caption(f"{total_filtered} referências encontradas · página {int(page)} de {total_pages} · exibindo {len(page_items)}")
     st.markdown("### Catálogo de referências")
-    st.caption("Pesquisa por marca, modelo, coleção, movimento ou código exato. As imagens são vinculadas individualmente a cada referência.")
+    st.caption("Pesquisa textual compacta. As fotografias aparecem somente dentro da navegação por marca e modelo.")
     image_count = sum(1 for w in filtered if w.get("primary_image"))
-    st.caption(f"{image_count} com imagem · {total_filtered - image_count} aguardando imagem")
-    gallery_columns = st.columns(4)
-    for index, watch in enumerate(page_items):
-        with gallery_columns[index % 4]:
-            with st.container(border=True):
-                if watch.get("primary_image"):
-                    st.image(watch["primary_image"], use_container_width=True)
-                else:
-                    st.markdown(
-                        "<div style='height:190px;display:flex;align-items:center;justify-content:center;"
-                        "background:linear-gradient(145deg,#202329,#101114);border-radius:8px;"
-                        "border:1px solid #343840;font-size:58px'>⌚</div>",
-                        unsafe_allow_html=True,
-                    )
-                st.markdown(f"**{watch.get('brand') or 'Marca'}**")
-                st.markdown(f"### {watch.get('model') or 'Modelo sem nome'}")
-                st.caption(f"Ref. {watch.get('reference') or 'Não informada'}")
-                if watch.get("movement"):
-                    st.caption(f"Movimento: {watch['movement']}")
-                if watch.get("diameter_mm") is not None:
-                    st.caption(f"Diâmetro: {watch['diameter_mm']} mm")
-                if watch.get("release_year") is not None:
-                    st.caption(f"Ano de lançamento: {watch['release_year']}")
-                st.caption(f"NWBIG: {watch.get('nwbig_status') or 'Não avaliado'}")
-                with st.expander("Ficha da referência"):
-                    st.write(watch.get("description") or "Descrição em preparação.")
-                    st.write(f"**Marca:** {watch.get('brand') or 'Não informada'}")
-                    st.write(f"**Modelo:** {watch.get('model') or 'Não informado'}")
-                    st.write(f"**Referência:** {watch.get('reference') or 'Não informada'}")
-                    st.write(f"**Coleção:** {watch.get('collection') or 'Não informada'}")
-                    st.write(f"**Movimento:** {watch.get('movement') or 'Não informado'}")
-                    st.write(f"**Diâmetro:** {str(watch.get('diameter_mm')) + ' mm' if watch.get('diameter_mm') is not None else 'Não informado'}")
-                    st.write(f"**Ano:** {watch.get('release_year') or 'Não informado'}")
-                    st.caption("Dados ausentes permanecem identificados como não informados; nenhuma especificação é presumida.")
-                    card_links = links_by_watch.get(watch.get("watch_id"), [])
-                    if card_links:
-                        st.markdown("**Fontes vinculadas à referência**")
-                        shown_sources = 0
+    st.caption(f"{image_count} referências com imagem · {total_filtered - image_count} aguardando imagem")
+    compact_rows = [{
+        "Marca": watch.get("brand") or "",
+        "Modelo": watch.get("model") or "",
+        "Referência": watch.get("reference") or "",
+        "Coleção": watch.get("collection") or "",
+        "Movimento": watch.get("movement") or "",
+        "Diâmetro": f"{watch['diameter_mm']} mm" if watch.get("diameter_mm") is not None else "",
+        "Ano": watch.get("release_year") or "",
+        "Status": watch.get("nwbig_status") or "Não avaliado",
+    } for watch in page_items]
+    st.dataframe(compact_rows, use_container_width=True, hide_index=True)
+    st.caption("Abra uma marca na página principal para visualizar as fotos dentro dos cartões de suas referências.")
                         for card_link in card_links:
                             card_source = source_by_id.get(card_link.get("evidence_source_id"), {})
                             if card_source.get("url"):
