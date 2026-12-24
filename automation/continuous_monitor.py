@@ -1,5 +1,6 @@
 import os
 import re
+import time
 import uuid
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -89,7 +90,7 @@ def main():
     errors = []
     feed_diagnostics = []
 
-    targets = rest_get("monitoring_targets", {"select": "id,watch_id,feed_url,feed_label,source_type,poll_interval_minutes,last_checked_at", "enabled": "eq.true", "limit": "500"})
+    targets = rest_get("monitoring_targets", {"select": "id,watch_id,feed_url,feed_label,source_type,poll_interval_minutes,last_checked_at,last_error", "enabled": "eq.true", "limit": "500"})
     watch_rows = rest_get("watch_references", {"select": "id,reference", "limit": "2000"})
     references_by_id = {row["id"]: row.get("reference") for row in watch_rows}
     for target in targets:
@@ -98,10 +99,17 @@ def main():
             if last:
                 checked = datetime.fromisoformat(last.replace("Z", "+00:00"))
                 age_minutes = (datetime.now(timezone.utc) - checked).total_seconds() / 60
-                if not target.get("last_error") and age_minutes < int(target.get("poll_interval_minutes") or 120):
+                # Failed feeds receive a longer cooldown to avoid repeatedly hitting
+                # providers that have returned 429/404. Successful feeds keep their
+                # configured polling interval.
+                normal_interval = int(target.get("poll_interval_minutes") or 120)
+                retry_interval = max(normal_interval, 360) if target.get("last_error") else normal_interval
+                if age_minutes < retry_interval:
                     continue
 
             stats["targets"] += 1
+            # Stagger requests instead of firing 120 RSS searches in a tight burst.
+            time.sleep(3)
             feed_response = session.get(target["feed_url"], timeout=30, headers={"Accept": "application/atom+xml, application/rss+xml, application/xml, text/xml"})
             feed_response.raise_for_status()
             feed = feedparser.parse(feed_response.content)
