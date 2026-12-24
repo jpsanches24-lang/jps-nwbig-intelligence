@@ -371,59 +371,42 @@ else:
             st.session_state["jps_selected_reference"] = None
             st.rerun()
         st.markdown(f"### {selected_model}")
-        st.caption(f"{len(model_watches)} referência(s) cadastrada(s)")
-        ref_options = sorted([str(w.get("reference")) for w in model_watches if w.get("reference")])
-        if ref_options:
-            default_ref = st.session_state.get("jps_selected_reference")
-            chosen_ref = st.selectbox(
-                "Escolha a referência",
-                ref_options,
-                index=ref_options.index(default_ref) if default_ref in ref_options else 0,
-                key=f"jps_reference_picker_{selected_brand}_{selected_model}"
-            )
-            st.session_state["jps_selected_reference"] = chosen_ref
-            chosen_watch = next((w for w in model_watches if w.get("reference") == chosen_ref), None)
-            if chosen_watch:
-                classification, best_factory = reference_intelligence(chosen_watch)
-                detail_col, intel_col = st.columns([1.05, 1])
-                with detail_col:
-                    with st.container(border=True):
-                        if chosen_watch.get("primary_image"):
-                            st.image(chosen_watch["primary_image"], use_container_width=True)
+        st.caption(f"{len(model_watches)} referência(s) cadastrada(s) · cada cartão reúne imagem, referência e inteligência comunitária")
+        card_cols = st.columns(3)
+        for card_index, watch in enumerate(sorted(model_watches, key=lambda item: str(item.get("reference") or ""))):
+            with card_cols[card_index % 3]:
+                with st.container(border=True):
+                    if watch.get("primary_image"):
+                        st.image(watch["primary_image"], use_container_width=True)
+                    else:
+                        st.markdown(
+                            "<div style='height:190px;display:flex;align-items:center;justify-content:center;"
+                            "background:linear-gradient(145deg,#202329,#101114);border-radius:8px;"
+                            "border:1px solid #343840;font-size:52px'>⌚</div>",
+                            unsafe_allow_html=True,
+                        )
+                    st.markdown(f"**{selected_brand} · {selected_model}**")
+                    st.markdown(f"**Ref. {watch.get('reference') or 'Não informada'}**")
+                    classification, best_factory = reference_intelligence(watch)
+                    if classification == "NWBIG":
+                        st.success("NWBIG")
+                    elif classification == "Super Rep":
+                        st.info("Super Rep")
+                    elif classification == "Classificação divergente":
+                        st.warning("Classificação divergente")
+                    else:
+                        st.caption("Classificação: em avaliação")
+                    if best_factory:
+                        st.markdown(f"**Fábrica mais bem sustentada:** {best_factory['factory']}")
+                        if best_factory["score"] is not None:
+                            st.caption(f"Avaliação média registrada: {best_factory['score']:.1f}/10")
                         else:
-                            st.markdown("<div style='height:210px;display:flex;align-items:center;justify-content:center;background:#171819;border:1px solid #39352d;border-radius:8px;font-size:56px'>⌚</div>", unsafe_allow_html=True)
-                        st.markdown(f"**{selected_brand} · {selected_model}**")
-                        st.markdown(f"**Referência {chosen_watch.get('reference')}**")
-                        st.caption("Coleção: " + str(chosen_watch.get("collection") or "Não informada"))
-                        st.caption("Movimento: " + str(chosen_watch.get("movement") or "Não informado"))
-                        if chosen_watch.get("diameter_mm"):
-                            st.caption(f"Diâmetro: {chosen_watch.get('diameter_mm')} mm")
-                        if chosen_watch.get("release_year"):
-                            st.caption(f"Ano: {chosen_watch.get('release_year')}")
-                with intel_col:
-                    with st.container(border=True):
-                        st.markdown("#### Inteligência da comunidade")
-                        if best_factory:
-                            st.markdown(f"**Melhor fabricante reportada: {best_factory['factory']}**")
-                            if best_factory["score"] is not None:
-                                st.metric("Avaliação média registrada", f"{best_factory['score']:.1f}/10")
-                            else:
-                                st.caption(f"{best_factory['positive']} relato(s) positivo(s) · {best_factory['evidence_count']} evidência(s)")
-                            if best_factory["sources"]:
-                                st.caption("Fontes: " + " · ".join(best_factory["sources"][:4]))
-                        else:
-                            st.info("Melhor fabricante ainda não determinada: faltam avaliações ou relatos positivos vinculados a fontes.")
-                        if classification == "NWBIG":
-                            st.success("Classificação comunitária: NWBIG")
-                        elif classification == "Super Rep":
-                            st.info("Classificação comunitária: Super Rep")
-                        elif classification == "Classificação divergente":
-                            st.warning("Classificação divergente entre versões cadastradas")
-                        else:
-                            st.caption("Classificação dos fóruns: em avaliação / não confirmada")
-                        st.caption("A classificação e a recomendação dependem de registros e evidências cadastrados; ausência de dados não significa reprovação.")
-        else:
-            st.info("Ainda não há códigos de referência cadastrados para este modelo.")
+                            st.caption(f"{best_factory['positive']} relato(s) positivo(s) · {best_factory['evidence_count']} evidência(s)")
+                        if best_factory["sources"]:
+                            st.caption("Fontes: " + " · ".join(best_factory["sources"][:2]))
+                    else:
+                        st.caption("Fábrica mais comentada: ainda sem evidência suficiente vinculada")
+                    st.caption("Classificação e fabricante dependem das evidências cadastradas; ausência de dados não é uma avaliação negativa.")
 
 tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenance, tab_editorial, tab_monitoring = st.tabs([
     "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas", "🧠 Inteligência editorial", "📡 Monitoramento"
