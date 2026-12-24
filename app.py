@@ -126,7 +126,7 @@ st.markdown("""
     </div>
   </div>
   <div class="jps-edition"><span class="jps-motto">Know More.<br>Buy Better.</span><span class="jps-edition-meta">Research platform<br>Vol. 01 · 2026</span></div>
-  <div class="jps-title">JPS <span>WATCH</span> INTELLIGENCE</div>
+  <div class="jps-title">JPS <span>NWBIG</span> INTELLIGENCE</div>
   <div class="jps-subtitle">NWBIG · Super Replicas · Genuine Market Intelligence</div>
   <div class="jps-rule"></div>
 </div>
