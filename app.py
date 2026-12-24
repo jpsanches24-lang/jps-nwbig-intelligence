@@ -496,8 +496,6 @@ def render_classified_references(tab, tier, key_prefix):
                 with col_info:
                     st.markdown(f"**{watch.get('brand') or ''} · {watch.get('model') or ''}**")
                     st.markdown(f"**Referência {watch.get('reference') or 'não informada'}**")
-                    if best_factory:
-                        st.markdown(f"Fábrica com evidência vinculada: **{best_factory['factory']}**")
                     evidence_rows = []
                     for version in versions_by_watch.get(watch.get("watch_id"), []):
                         if not str(version.get("version_label") or "").strip().casefold().startswith(tier.casefold()):
