@@ -345,16 +345,11 @@ def reference_intelligence(watch):
             tiers.add("Super Rep")
         elif label.startswith("replica —") or label.startswith("replica -"):
             tiers.add("Replica")
-    if tiers == {"NWBIG"}:
-        classification = "NWBIG"
-    elif tiers == {"Super Rep"}:
-        classification = "Super Rep"
-    elif tiers == {"Replica"}:
-        classification = "Replica"
-    elif len(tiers) > 1:
-        classification = "Classificação divergente"
-    else:
-        classification = "Não classificado"
+    # Uma mesma referência pode ter versões de fábricas distintas e receber
+    # classificações diferentes em guias diferentes. Não ocultar nenhuma:
+    # a aba de cada categoria deve mostrar a referência com sua evidência própria.
+    tier_order = [tier for tier in ("NWBIG", "Super Rep", "Replica") if tier in tiers]
+    classification = " · ".join(tier_order) if tier_order else "Não classificado"
     return classification, (candidates[0] if candidates else None)
 
 # Navegação principal por marca → modelo → referência.
@@ -450,13 +445,14 @@ else:
                     st.markdown(f"**{selected_brand} · {selected_model}**")
                     st.markdown(f"**Ref. {watch.get('reference') or 'Não informada'}**")
                     classification, best_factory = reference_intelligence(watch)
-                    if classification == "NWBIG":
+                    displayed_tiers = classification.split(" · ")
+                    if "NWBIG" in displayed_tiers:
                         st.success("NWBIG")
-                    elif classification == "Super Rep":
+                    if "Super Rep" in displayed_tiers:
                         st.info("Super Rep")
-                    elif classification == "Classificação divergente":
-                        st.warning("Classificação divergente")
-                    else:
+                    if "Replica" in displayed_tiers:
+                        st.caption("Replica")
+                    if not any(tier in displayed_tiers for tier in ("NWBIG", "Super Rep", "Replica")):
                         st.caption("Classificação: em avaliação")
                     if best_factory:
                         st.markdown(f"**Fábrica mais comentada nas fontes:** {best_factory['factory']}")
@@ -483,7 +479,7 @@ def render_classified_references(tab, tier, key_prefix):
         classified = []
         for watch in watches:
             classification, best_factory = reference_intelligence(watch)
-            if classification == tier and (chosen_brand == "Todas" or watch.get("brand") == chosen_brand):
+            if tier in classification.split(" · ") and (chosen_brand == "Todas" or watch.get("brand") == chosen_brand):
                 classified.append((watch, best_factory))
         classified.sort(key=lambda item: (str(item[0].get("brand") or ""), str(item[0].get("reference") or "")))
         st.metric("Referências exibidas", len(classified))
