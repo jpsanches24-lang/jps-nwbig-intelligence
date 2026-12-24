@@ -150,7 +150,7 @@ def main():
                         "run_id": run_id, "target_id": target["id"], "watch_id": watch_id,
                         "title": title, "discovered_url": url, "published_at": published_at,
                         "discovery_status": "no_exact_reference_match",
-                        "detail": f"Referência exata {reference} não identificada no título, resumo ou URL."
+                        "detail": f"Referência exata {reference} não identificada no título."
                     })
                     continue
 
