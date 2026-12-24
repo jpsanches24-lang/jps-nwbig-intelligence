@@ -133,7 +133,8 @@ def main():
                 if not title or not url:
                     continue
 
-                searchable = " ".join([title, entry.get("summary", ""), url])
+                # Matching automatico estrito: somente o titulo, nunca resumo ou URL.
+                searchable = title
                 if re.search(r"\bclean\b", searchable, re.I):
                     stats["clean"] += 1
                     rest_post("monitoring_discoveries", {
@@ -157,6 +158,21 @@ def main():
                 if existing:
                     stats["duplicates"] += 1
                     existing_source_id = existing[0]["id"]
+                    # Uma fonte ja vinculada a outro relogio exige revisao editorial.
+                    other_links = rest_get("watch_evidence_links", {
+                        "select": "id,watch_id",
+                        "evidence_source_id": f"eq.{existing_source_id}",
+                        "limit": "100"
+                    })
+                    if any(item.get("watch_id") != watch_id for item in other_links):
+                        rest_post("monitoring_discoveries", {
+                            "run_id": run_id, "target_id": target["id"], "watch_id": watch_id,
+                            "evidence_source_id": existing_source_id, "title": title,
+                            "discovered_url": url, "published_at": published_at,
+                            "discovery_status": "existing_source_other_reference_needs_review",
+                            "detail": "Fonte ja vinculada a outra referencia; nenhum vinculo automatico criado."
+                        })
+                        continue
                     existing_link = rest_get("watch_evidence_links", {
                         "select": "id", "watch_id": f"eq.{watch_id}",
                         "evidence_source_id": f"eq.{existing_source_id}", "limit": "1"
