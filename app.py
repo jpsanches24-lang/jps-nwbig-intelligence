@@ -247,9 +247,8 @@ def reference_intelligence(watch):
                 and factory.get("status") not in ("discontinued", "inactive")):
             scores = [float(a.get("score")) for a in assessments
                       if a.get("factory_model_version_id") == version.get("id") and a.get("score") is not None]
-            # Só recomendar como melhor quando houver avaliação registrada ou relato positivo.
-            if not scores and positive_count == 0:
-                continue
+            # Exibir a fábrica mais mencionada nas evidências disponíveis,
+            # sem transformar volume de menções em garantia de qualidade.
             candidates.append({
                 "factory": factory.get("name"),
                 "score": sum(scores) / len(scores) if scores else None,
@@ -263,8 +262,9 @@ def reference_intelligence(watch):
             })
     candidates.sort(key=lambda item: (
         item["score"] is not None,
-        item["score"] if item["score"] is not None else item["positive"],
-        item["evidence_count"]
+        item["score"] if item["score"] is not None else 0,
+        item["evidence_count"],
+        item["positive"]
     ), reverse=True)
     # A classificação deve vir de um rótulo editorial explícito da versão,
     # nunca da mera ocorrência de "NWBIG" ou "Super Rep" em texto livre.
@@ -397,7 +397,7 @@ else:
                     else:
                         st.caption("Classificação: em avaliação")
                     if best_factory:
-                        st.markdown(f"**Fábrica mais bem sustentada:** {best_factory['factory']}")
+                        st.markdown(f"**Fábrica mais comentada nas fontes:** {best_factory['factory']}")
                         if best_factory["score"] is not None:
                             st.caption(f"Avaliação média registrada: {best_factory['score']:.1f}/10")
                         else:
@@ -405,7 +405,7 @@ else:
                         if best_factory["sources"]:
                             st.caption("Fontes: " + " · ".join(best_factory["sources"][:2]))
                     else:
-                        st.caption("Fábrica mais comentada: ainda sem evidência suficiente vinculada")
+                        st.caption("Fábrica mais comentada: ainda sem fontes vinculadas suficientes")
                     st.caption("Classificação e fabricante dependem das evidências cadastradas; ausência de dados não é uma avaliação negativa.")
 
 tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenance, tab_editorial, tab_monitoring = st.tabs([
