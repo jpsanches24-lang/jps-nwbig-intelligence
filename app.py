@@ -470,9 +470,60 @@ else:
                         st.caption("Fábrica mais comentada: ainda sem fontes vinculadas suficientes")
                     st.caption("Classificação e fabricante dependem das evidências cadastradas; ausência de dados não é uma avaliação negativa.")
 
-tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenance, tab_editorial, tab_monitoring = st.tabs([
-    "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas", "🧠 Inteligência editorial", "📡 Monitoramento"
+tab_catalog, tab_nwbig, tab_superrep, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenance, tab_editorial, tab_monitoring = st.tabs([
+    "⌚ Catálogo", "🏆 NWBIG", "💎 Super Rep", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas", "🧠 Inteligência editorial", "📡 Monitoramento"
 ])
+
+def render_classified_references(tab, tier, key_prefix):
+    with tab:
+        st.subheader("Referências " + tier)
+        st.caption("Exibição baseada em rótulo editorial explícito e evidência comunitária vinculada. Cada menção permanece atribuída à sua fonte; não representa consenso universal.")
+        brand_choices = ["Todas"] + sorted({str(w.get("brand")) for w in watches if w.get("brand")})
+        chosen_brand = st.selectbox("Marca", brand_choices, key=key_prefix + "_brand")
+        classified = []
+        for watch in watches:
+            classification, best_factory = reference_intelligence(watch)
+            if classification == tier and (chosen_brand == "Todas" or watch.get("brand") == chosen_brand):
+                classified.append((watch, best_factory))
+        classified.sort(key=lambda item: (str(item[0].get("brand") or ""), str(item[0].get("reference") or "")))
+        st.metric("Referências exibidas", len(classified))
+        if not classified:
+            st.info("Ainda não há referências com classificação " + tier + " e evidência vinculada. Novas menções precisam ser registradas e revisadas antes de aparecer aqui.")
+        for watch, best_factory in classified:
+            with st.container(border=True):
+                col_image, col_info = st.columns([1, 2.5])
+                with col_image:
+                    if watch.get("primary_image"):
+                        st.image(watch["primary_image"], use_container_width=True)
+                    else:
+                        st.markdown("⌚")
+                with col_info:
+                    st.markdown(f"**{watch.get('brand') or ''} · {watch.get('model') or ''}**")
+                    st.markdown(f"**Referência {watch.get('reference') or 'não informada'}**")
+                    if best_factory:
+                        st.markdown(f"Fábrica com evidência vinculada: **{best_factory['factory']}**")
+                    evidence_rows = []
+                    for version in versions_by_watch.get(watch.get("watch_id"), []):
+                        if not str(version.get("version_label") or "").strip().casefold().startswith(tier.casefold()):
+                            continue
+                        factory = factory_by_id.get(version.get("factory_id"), {})
+                        for obs in observations_by_version.get(version.get("id"), []):
+                            src = source_by_id.get(obs.get("evidence_source_id"), {})
+                            if not (src.get("url") or src.get("title") or src.get("source_name")) or src.get("audit_status") in ("inaccessible", "mismatch"):
+                                continue
+                            evidence_rows.append((obs, src, factory.get("name") or "Fábrica não informada"))
+                    for obs, src, factory_name in evidence_rows:
+                        source_name = src.get("author_or_community") or src.get("source_name") or src.get("title") or "Fonte comunitária"
+                        date_text = str(src.get("published_at") or src.get("captured_at") or "Data não informada")[:10]
+                        claim = obs.get("claim") or obs.get("observation") or "Avaliação registrada sem descrição textual."
+                        st.markdown(f"- **{factory_name}** · {source_name} · {date_text}  \n  {claim}")
+                        if src.get("url"):
+                            st.markdown(f"  [Abrir fonte]({src['url']})")
+                    if not evidence_rows:
+                        st.caption("Evidência vinculada ainda sem detalhes disponíveis.")
+                    
+render_classified_references(tab_nwbig, "NWBIG", "nwbig_tab")
+render_classified_references(tab_superrep, "Super Rep", "superrep_tab")
 
 with tab_catalog:
     st.subheader("Catálogo de relógios")
