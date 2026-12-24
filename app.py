@@ -299,7 +299,7 @@ brand_counts = {brand: sum(1 for w in watches if w.get("brand") == brand) for br
 
 st.markdown("""
 <style>
-.brand-tile {min-height:104px; display:flex; align-items:center; justify-content:center;
+.stButton > button {min-height:104px; display:flex; align-items:center; justify-content:center;
  background:linear-gradient(145deg,#20201d,#111214); border:1px solid #625239;
  border-radius:8px; padding:16px 10px; text-align:center; color:#e8d7b5;
  font-family:'Cormorant Garamond',Georgia,serif; font-size:21px; letter-spacing:1.2px;
@@ -321,9 +321,7 @@ if not selected_brand:
     for idx, brand in enumerate(brand_names):
         with brand_cols[idx % 4]:
             with st.container(border=True):
-                st.markdown(f"<div class='brand-tile'>{brand}</div>", unsafe_allow_html=True)
-                st.markdown(f"<div class='brand-caption'>{brand_counts[brand]} referências</div>", unsafe_allow_html=True)
-                if st.button("Explorar marca", key=f"brand_{idx}", use_container_width=True):
+                if st.button(brand, key=f"brand_{idx}", use_container_width=True):
                     st.session_state["jps_selected_brand"] = brand
                     st.session_state["jps_selected_model"] = None
                     st.session_state["jps_selected_reference"] = None
