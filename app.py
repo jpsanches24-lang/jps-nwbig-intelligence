@@ -11,7 +11,7 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500;6..96,600&family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
+/* Fontes locais de sistema: evita bloqueio/espera de fontes externas no primeiro carregamento. */
 .stApp { background: radial-gradient(ellipse at 50% -18%, #29251d 0%, #111214 48%, #0b0c0e 100%); color: #e9e5dc; }
 h1, h2, h3, p, label, span, div { font-family: 'DM Sans', sans-serif; }
 [data-testid="stHeader"] { background: transparent; }
@@ -147,41 +147,83 @@ HEADERS = {
 }
 
 @st.cache_data(ttl=300, show_spinner=False)
-def fetch_table(table, select="*", order=None, limit=1000):
-    params = {"select": select, "limit": limit}
-    if order:
-        params["order"] = order
-    try:
-        response = requests.get(
-            f"{BASE_URL}/{table}",
-            headers=HEADERS,
-            params=params,
-            timeout=12,
-        )
-        if response.status_code != 200:
-            return [], f"{response.status_code}: {response.text[:300]}"
-        return response.json(), None
-    except requests.RequestException as exc:
-        return [], str(exc)
+def fetch_all_tables():
+    # Consultas independentes em paralelo: reduz a espera inicial e em cada
+    # atualização do Streamlit sem alterar o conteúdo nem a estrutura do banco.
+    specs = {
+        "watches": ("catalog_overview", "brand.asc,model.asc", 1000),
+        "factories": ("factories", "name.asc", 1000),
+        "aliases": ("factory_aliases", "alias.asc", 1000),
+        "versions": ("factory_model_versions", "created_at.desc", 1000),
+        "observations": ("factory_observations", "recorded_at.desc", 1000),
+        "sources": ("evidence_sources", "captured_at.desc", 1000),
+        "watch_evidence_links": ("watch_evidence_links", "created_at.desc", 1000),
+        "assessments": ("factory_assessments", "assessed_at.desc", 1000),
+        "observation_relationships": ("observation_relationships", "created_at.desc", 1000),
+        "evidence_source_relationships": ("evidence_source_relationships", "created_at.desc", 1000),
+        "genuine_prices": ("genuine_market_prices", "observed_at.desc", 1000),
+        "monitoring_targets": ("monitoring_targets", "feed_label.asc", 1000),
+        "monitoring_runs": ("monitoring_runs", "started_at.desc", 20),
+        "monitoring_discoveries": ("monitoring_discoveries", "created_at.desc", 200),
+    }
 
-watches, catalog_error = fetch_table("catalog_overview", order="brand.asc,model.asc")
+    def load_one(item):
+        key, (table, order, limit) = item
+        try:
+            response = requests.get(
+                f"{BASE_URL}/{table}",
+                headers=HEADERS,
+                params={"select": "*", "order": order, "limit": limit},
+                timeout=12,
+            )
+            if response.status_code != 200:
+                return key, [], f"{response.status_code}: {response.text[:300]}"
+            return key, response.json(), None
+        except requests.RequestException as exc:
+            return key, [], str(exc)
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        results = dict(pool.map(load_one, specs.items()))
+
+    data = {key: results[key][0] for key in specs}
+    errors = {key: results[key][1] for key in specs}
+    return data, errors
+
+_data, _errors = fetch_all_tables()
+watches = _data["watches"]
+factories = _data["factories"]
+aliases = _data["aliases"]
+versions = _data["versions"]
+observations = _data["observations"]
+sources = _data["sources"]
+watch_evidence_links = _data["watch_evidence_links"]
+assessments = _data["assessments"]
+observation_relationships = _data["observation_relationships"]
+evidence_source_relationships = _data["evidence_source_relationships"]
+genuine_prices = _data["genuine_prices"]
+monitoring_targets = _data["monitoring_targets"]
+monitoring_runs = _data["monitoring_runs"]
+monitoring_discoveries = _data["monitoring_discoveries"]
+
+catalog_error = _errors["watches"]
+factories_error = _errors["factories"]
+aliases_error = _errors["aliases"]
+versions_error = _errors["versions"]
+observations_error = _errors["observations"]
+sources_error = _errors["sources"]
+links_error = _errors["watch_evidence_links"]
+assessments_error = _errors["assessments"]
+relationships_error = _errors["observation_relationships"]
+source_relationships_error = _errors["evidence_source_relationships"]
+prices_error = _errors["genuine_prices"]
+monitoring_targets_error = _errors["monitoring_targets"]
+monitoring_runs_error = _errors["monitoring_runs"]
+monitoring_discoveries_error = _errors["monitoring_discoveries"]
+
 if catalog_error:
     st.error(f"Não foi possível carregar o catálogo: {catalog_error}")
     st.stop()
-
-factories, factories_error = fetch_table("factories", order="name.asc")
-aliases, aliases_error = fetch_table("factory_aliases", order="alias.asc")
-versions, versions_error = fetch_table("factory_model_versions", order="created_at.desc")
-observations, observations_error = fetch_table("factory_observations", order="recorded_at.desc")
-sources, sources_error = fetch_table("evidence_sources", order="captured_at.desc")
-watch_evidence_links, links_error = fetch_table("watch_evidence_links", order="created_at.desc")
-assessments, assessments_error = fetch_table("factory_assessments", order="assessed_at.desc")
-observation_relationships, relationships_error = fetch_table("observation_relationships", order="created_at.desc")
-evidence_source_relationships, source_relationships_error = fetch_table("evidence_source_relationships", order="created_at.desc")
-genuine_prices, prices_error = fetch_table("genuine_market_prices", order="observed_at.desc")
-monitoring_targets, monitoring_targets_error = fetch_table("monitoring_targets", order="feed_label.asc")
-monitoring_runs, monitoring_runs_error = fetch_table("monitoring_runs", order="started_at.desc", limit=20)
-monitoring_discoveries, monitoring_discoveries_error = fetch_table("monitoring_discoveries", order="created_at.desc", limit=200)
 
 watch_by_id = {w.get("watch_id"): w for w in watches}
 factory_by_id = {f.get("id"): f for f in factories}
