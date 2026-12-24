@@ -285,56 +285,137 @@ def reference_intelligence(watch):
         classification = "Não classificado"
     return classification, (candidates[0] if candidates else None)
 
-# Visão executiva — indicadores calculados a partir dos registros reais
-pending_discoveries_count = sum(1 for item in monitoring_discoveries if item.get("discovery_status") == "linked_needs_review")
-active_monitoring_count = sum(1 for target in monitoring_targets if target.get("enabled"))
-monitoring_error_count = sum(1 for target in monitoring_targets if target.get("last_error"))
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("Referências catalogadas", len(watches))
-m2.metric("Fontes monitoradas", active_monitoring_count)
-m3.metric("Descobertas pendentes", pending_discoveries_count)
-m4.metric("Alvos com erro", monitoring_error_count)
-st.markdown("<div class='jps-rule' style='margin:18px 0 22px'></div>", unsafe_allow_html=True)
+# Navegação principal por marca → modelo → referência.
+# A página inicial começa apenas com os wordmarks das marcas.
+if "jps_selected_brand" not in st.session_state:
+    st.session_state["jps_selected_brand"] = None
+if "jps_selected_model" not in st.session_state:
+    st.session_state["jps_selected_model"] = None
+if "jps_selected_reference" not in st.session_state:
+    st.session_state["jps_selected_reference"] = None
 
-# Galeria visual na página inicial: usa exclusivamente imagens já cadastradas
-# em catalog_overview.primary_image; não cria URLs nem presume imagens.
-st.markdown("## Referências em destaque")
-st.caption("Galeria do catálogo · imagens vinculadas às referências genuínas")
-home_image_count = sum(1 for item in watches if item.get("primary_image"))
-st.caption(f"{len(watches)} referências no catálogo · {home_image_count} com imagem cadastrada · {len(watches) - home_image_count} aguardando imagem · exibindo 12 destaques")
-home_gallery_columns = st.columns(4)
-for home_index, home_watch in enumerate(watches[:12]):
-    with home_gallery_columns[home_index % 4]:
-        with st.container(border=True):
-            if home_watch.get("primary_image"):
-                st.image(home_watch["primary_image"], use_container_width=True)
-            else:
-                st.markdown(
-                    "<div style='height:190px;display:flex;align-items:center;justify-content:center;"
-                    "background:linear-gradient(145deg,#202329,#101114);border-radius:8px;"
-                    "border:1px solid #343840;font-size:58px'>⌚</div>",
-                    unsafe_allow_html=True,
-                )
-            st.markdown(f"**{home_watch.get('brand') or 'Marca'}**")
-            st.markdown(f"**{home_watch.get('model') or 'Modelo sem nome'}**")
-            st.caption(f"Ref. {home_watch.get('reference') or 'Não informada'}")
-            home_classification, home_best = reference_intelligence(home_watch)
-            if home_best:
-                st.markdown(f"**Melhor fabricante reportada:** {home_best['factory']}")
-                if home_best["score"] is not None:
-                    st.caption(f"Avaliação média cadastrada: {home_best['score']:.1f}/10")
-                else:
-                    st.caption(f"{home_best['positive']} relato(s) positivo(s) · {home_best['evidence_count']} evidência(s)")
-                if home_best["sources"]:
-                    st.caption("Fonte(s): " + " · ".join(home_best["sources"][:2]))
-            else:
-                st.caption("Melhor fabricante: aguardando evidência vinculada")
-            if home_classification == "NWBIG":
-                st.success("Classificação comunitária: NWBIG")
-            elif home_classification == "Super Rep":
-                st.info("Classificação comunitária: Super Rep")
-            else:
-                st.caption("Classificação: ainda não localizada nas fontes cadastradas")
+brand_names = sorted({str(w.get("brand")) for w in watches if w.get("brand")})
+brand_counts = {brand: sum(1 for w in watches if w.get("brand") == brand) for brand in brand_names}
+
+st.markdown("""
+<style>
+.brand-tile {min-height:104px; display:flex; align-items:center; justify-content:center;
+ background:linear-gradient(145deg,#20201d,#111214); border:1px solid #625239;
+ border-radius:8px; padding:16px 10px; text-align:center; color:#e8d7b5;
+ font-family:'Cormorant Garamond',Georgia,serif; font-size:21px; letter-spacing:1.2px;
+ box-shadow:inset 0 0 22px rgba(190,151,82,.035);}
+.brand-caption {color:#918878;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;text-align:center;margin-top:5px}
+.model-tile {background:linear-gradient(145deg,#1d1e20,#111214);border:1px solid #39352d;border-radius:7px;padding:10px 12px}
+.reference-tile {background:#171819;border:1px solid #39352d;border-radius:7px;padding:12px}
+</style>
+""", unsafe_allow_html=True)
+
+selected_brand = st.session_state.get("jps_selected_brand")
+selected_model = st.session_state.get("jps_selected_model")
+selected_reference = st.session_state.get("jps_selected_reference")
+
+if not selected_brand:
+    st.markdown("## Explore por marca")
+    st.caption(f"{len(brand_names)} maisons · selecione uma marca para explorar os modelos e referências")
+    brand_cols = st.columns(4)
+    for idx, brand in enumerate(brand_names):
+        with brand_cols[idx % 4]:
+            with st.container(border=True):
+                st.markdown(f"<div class='brand-tile'>{brand}</div>", unsafe_allow_html=True)
+                st.markdown(f"<div class='brand-caption'>{brand_counts[brand]} referências</div>", unsafe_allow_html=True)
+                if st.button("Explorar marca", key=f"brand_{idx}", use_container_width=True):
+                    st.session_state["jps_selected_brand"] = brand
+                    st.session_state["jps_selected_model"] = None
+                    st.session_state["jps_selected_reference"] = None
+                    st.rerun()
+else:
+    nav_back, nav_path = st.columns([1, 5])
+    with nav_back:
+        if st.button("← Todas as marcas", key="back_brands"):
+            st.session_state["jps_selected_brand"] = None
+            st.session_state["jps_selected_model"] = None
+            st.session_state["jps_selected_reference"] = None
+            st.rerun()
+    st.markdown(f"## {selected_brand}")
+    brand_watches = [w for w in watches if w.get("brand") == selected_brand]
+    model_names = sorted({str(w.get("model") or "Modelo não especificado") for w in brand_watches})
+    st.caption(f"{len(model_names)} modelos · {len(brand_watches)} referências")
+    if not selected_model:
+        st.markdown("### Modelos e famílias")
+        model_cols = st.columns(3)
+        for idx, model in enumerate(model_names):
+            model_refs = [w for w in brand_watches if (w.get("model") or "Modelo não especificado") == model]
+            with model_cols[idx % 3]:
+                with st.container(border=True):
+                    st.markdown(f"**{model}**")
+                    collections = sorted({str(w.get("collection")) for w in model_refs if w.get("collection")})
+                    if collections:
+                        st.caption(" · ".join(collections[:2]))
+                    st.caption(f"{len(model_refs)} referência(s)")
+                    if st.button("Ver referências", key=f"model_{idx}", use_container_width=True):
+                        st.session_state["jps_selected_model"] = model
+                        st.session_state["jps_selected_reference"] = None
+                        st.rerun()
+    else:
+        model_watches = [w for w in brand_watches if (w.get("model") or "Modelo não especificado") == selected_model]
+        if st.button("← Voltar aos modelos", key="back_models"):
+            st.session_state["jps_selected_model"] = None
+            st.session_state["jps_selected_reference"] = None
+            st.rerun()
+        st.markdown(f"### {selected_model}")
+        st.caption(f"{len(model_watches)} referência(s) cadastrada(s)")
+        ref_options = sorted([str(w.get("reference")) for w in model_watches if w.get("reference")])
+        if ref_options:
+            default_ref = st.session_state.get("jps_selected_reference")
+            chosen_ref = st.selectbox(
+                "Escolha a referência",
+                ref_options,
+                index=ref_options.index(default_ref) if default_ref in ref_options else 0,
+                key="jps_reference_picker"
+            )
+            st.session_state["jps_selected_reference"] = chosen_ref
+            chosen_watch = next((w for w in model_watches if w.get("reference") == chosen_ref), None)
+            if chosen_watch:
+                classification, best_factory = reference_intelligence(chosen_watch)
+                detail_col, intel_col = st.columns([1.05, 1])
+                with detail_col:
+                    with st.container(border=True):
+                        if chosen_watch.get("primary_image"):
+                            st.image(chosen_watch["primary_image"], use_container_width=True)
+                        else:
+                            st.markdown("<div style='height:210px;display:flex;align-items:center;justify-content:center;background:#171819;border:1px solid #39352d;border-radius:8px;font-size:56px'>⌚</div>", unsafe_allow_html=True)
+                        st.markdown(f"**{selected_brand} · {selected_model}**")
+                        st.markdown(f"**Referência {chosen_watch.get('reference')}**")
+                        st.caption("Coleção: " + str(chosen_watch.get("collection") or "Não informada"))
+                        st.caption("Movimento: " + str(chosen_watch.get("movement") or "Não informado"))
+                        if chosen_watch.get("diameter_mm"):
+                            st.caption(f"Diâmetro: {chosen_watch.get('diameter_mm')} mm")
+                        if chosen_watch.get("release_year"):
+                            st.caption(f"Ano: {chosen_watch.get('release_year')}")
+                with intel_col:
+                    with st.container(border=True):
+                        st.markdown("#### Inteligência da comunidade")
+                        if best_factory:
+                            st.markdown(f"**Melhor fabricante reportada: {best_factory['factory']}**")
+                            if best_factory["score"] is not None:
+                                st.metric("Avaliação média registrada", f"{best_factory['score']:.1f}/10")
+                            else:
+                                st.caption(f"{best_factory['positive']} relato(s) positivo(s) · {best_factory['evidence_count']} evidência(s)")
+                            if best_factory["sources"]:
+                                st.caption("Fontes: " + " · ".join(best_factory["sources"][:4]))
+                        else:
+                            st.info("Melhor fabricante ainda não determinada: faltam avaliações ou relatos positivos vinculados a fontes.")
+                        if classification == "NWBIG":
+                            st.success("Classificação comunitária: NWBIG")
+                        elif classification == "Super Rep":
+                            st.info("Classificação comunitária: Super Rep")
+                        elif classification == "Classificação divergente":
+                            st.warning("Classificação divergente entre versões cadastradas")
+                        else:
+                            st.caption("Classificação dos fóruns: em avaliação / não confirmada")
+                        st.caption("A classificação e a recomendação dependem de registros e evidências cadastrados; ausência de dados não significa reprovação.")
+        else:
+            st.info("Ainda não há códigos de referência cadastrados para este modelo.")
 
 tab_catalog, tab_factories, tab_compare, tab_genuine, tab_sources, tab_provenance, tab_editorial, tab_monitoring = st.tabs([
     "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas", "🧠 Inteligência editorial", "📡 Monitoramento"
