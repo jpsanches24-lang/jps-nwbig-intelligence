@@ -271,6 +271,16 @@ def reference_intelligence(watch):
     tiers = set()
     for version in watch_versions:
         label = str(version.get("version_label") or "").strip().casefold()
+        version_has_evidence = any(
+            obs.get("factory_model_version_id") == version.get("id")
+            and (source_by_id.get(obs.get("evidence_source_id"), {}).get("url")
+                 or source_by_id.get(obs.get("evidence_source_id"), {}).get("title")
+                 or source_by_id.get(obs.get("evidence_source_id"), {}).get("source_name"))
+            and source_by_id.get(obs.get("evidence_source_id"), {}).get("audit_status") not in ("inaccessible", "mismatch")
+            for obs in observations
+        )
+        if not version_has_evidence:
+            continue
         if label.startswith("nwbig —") or label.startswith("nwbig -"):
             tiers.add("NWBIG")
         elif label.startswith("super rep —") or label.startswith("super rep -"):
@@ -369,7 +379,7 @@ else:
                 "Escolha a referência",
                 ref_options,
                 index=ref_options.index(default_ref) if default_ref in ref_options else 0,
-                key="jps_reference_picker"
+                key=f"jps_reference_picker_{selected_brand}_{selected_model}"
             )
             st.session_state["jps_selected_reference"] = chosen_ref
             chosen_watch = next((w for w in model_watches if w.get("reference") == chosen_ref), None)
