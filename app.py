@@ -243,6 +243,9 @@ def reference_intelligence(watch):
         if evidence and factory.get("name"):
             scores = [float(a.get("score")) for a in assessments
                       if a.get("factory_model_version_id") == version.get("id") and a.get("score") is not None]
+            # Só recomendar como melhor quando houver avaliação registrada ou relato positivo.
+            if not scores and positive_count == 0:
+                continue
             candidates.append({
                 "factory": factory.get("name"),
                 "score": sum(scores) / len(scores) if scores else None,
