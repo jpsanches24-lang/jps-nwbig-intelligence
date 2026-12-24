@@ -240,7 +240,11 @@ def reference_intelligence(watch):
                 positive_count += 1
             classification_text.extend([str(obs.get("claim") or ""), str(src.get("title") or ""), str(src.get("source_name") or "")])
         classification_text.append(str(version.get("version_label") or ""))
-        if evidence and factory.get("name"):
+        # Registros históricos/inativos continuam alimentando a classificação e a trilha de evidências,
+        # mas não podem aparecer como melhor fábrica atualmente recomendada.
+        if (evidence and factory.get("name")
+                and version.get("status") not in ("discontinued", "inactive")
+                and factory.get("status") not in ("discontinued", "inactive")):
             scores = [float(a.get("score")) for a in assessments
                       if a.get("factory_model_version_id") == version.get("id") and a.get("score") is not None]
             # Só recomendar como melhor quando houver avaliação registrada ou relato positivo.
