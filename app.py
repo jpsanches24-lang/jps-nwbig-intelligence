@@ -324,26 +324,26 @@ def reference_intelligence(watch):
         item["evidence_count"],
         item["positive"]
     ), reverse=True)
-    # A classificação deve vir de um rótulo editorial explícito da versão,
-    # nunca da mera ocorrência de "NWBIG" ou "Super Rep" em texto livre.
+    # As avaliações editoriais persistidas são a fonte principal da classificação.
+    # Não exigir que o version_label repita o tier nem que a evidência esteja duplicada
+    # em factory_observations: avaliações válidas já estão ligadas à versão e à referência.
     tiers = set()
     for version in watch_versions:
+        version_id = version.get("id")
+        for assessment in assessments_by_version.get(version_id, []):
+            category = str(assessment.get("category") or "").strip().casefold().replace(" ", "_")
+            try:
+                evidence_count = int(assessment.get("evidence_count") or 0)
+            except (TypeError, ValueError):
+                evidence_count = 0
+            if evidence_count < 1:
+                continue
+            if category == "nwbig":
+                tiers.add("NWBIG")
+            elif category == "super_rep":
+                tiers.add("Super Rep")
         label = str(version.get("version_label") or "").strip().casefold()
-        version_has_evidence = any(
-            obs.get("factory_model_version_id") == version.get("id")
-            and (source_by_id.get(obs.get("evidence_source_id"), {}).get("url")
-                 or source_by_id.get(obs.get("evidence_source_id"), {}).get("title")
-                 or source_by_id.get(obs.get("evidence_source_id"), {}).get("source_name"))
-            and source_by_id.get(obs.get("evidence_source_id"), {}).get("audit_status") not in ("inaccessible", "mismatch")
-            for obs in observations_by_version.get(version.get("id"), [])
-        )
-        if not version_has_evidence:
-            continue
-        if label.startswith("nwbig —") or label.startswith("nwbig -"):
-            tiers.add("NWBIG")
-        elif label.startswith("super rep —") or label.startswith("super rep -"):
-            tiers.add("Super Rep")
-        elif label.startswith("replica —") or label.startswith("replica -"):
+        if label.startswith("replica —") or label.startswith("replica -"):
             tiers.add("Replica")
     # Uma mesma referência pode ter versões de fábricas distintas e receber
     # classificações diferentes em guias diferentes. Não ocultar nenhuma:
@@ -497,25 +497,70 @@ def render_classified_references(tab, tier, key_prefix):
                     st.markdown(f"**{watch.get('brand') or ''} · {watch.get('model') or ''}**")
                     st.markdown(f"**Referência {watch.get('reference') or 'não informada'}**")
                     evidence_rows = []
+                    assessment_rows = []
                     for version in versions_by_watch.get(watch.get("watch_id"), []):
-                        if not str(version.get("version_label") or "").strip().casefold().startswith(tier.casefold()):
+                        version_assessments = []
+                        for assessment in assessments_by_version.get(version.get("id"), []):
+                            category = str(assessment.get("category") or "").strip().casefold().replace(" ", "_")
+                            try:
+                                evidence_count = int(assessment.get("evidence_count") or 0)
+                            except (TypeError, ValueError):
+                                evidence_count = 0
+                            if category == tier.casefold().replace(" ", "_") and evidence_count > 0:
+                                version_assessments.append(assessment)
+                        legacy_label = str(version.get("version_label") or "").strip().casefold()
+                        is_legacy_match = (
+                            not version_assessments
+                            and (legacy_label.startswith(tier.casefold() + " —")
+                                 or legacy_label.startswith(tier.casefold() + " -"))
+                        )
+                        if not version_assessments and not is_legacy_match:
                             continue
                         factory = factory_by_id.get(version.get("factory_id"), {})
+                        for assessment in version_assessments:
+                            assessment_rows.append((assessment, factory.get("name") or "Fábrica não informada"))
                         for obs in observations_by_version.get(version.get("id"), []):
                             src = source_by_id.get(obs.get("evidence_source_id"), {})
-                            if not (src.get("url") or src.get("title") or src.get("source_name")) or src.get("audit_status") in ("inaccessible", "mismatch"):
+                            if not (src.get("url") or src.get("title")) or src.get("audit_status") in ("inaccessible", "mismatch"):
                                 continue
                             evidence_rows.append((obs, src, factory.get("name") or "Fábrica não informada"))
+                    for assessment, factory_name in assessment_rows:
+                        details = []
+                        if assessment.get("confidence") is not None:
+                            details.append(f"confiança {float(assessment['confidence']):.2f}")
+                        if assessment.get("score") is not None:
+                            details.append(f"nota {float(assessment['score']):.1f}/10")
+                        suffix = " · " + " · ".join(details) if details else ""
+                        st.markdown(f"- **Avaliação editorial — {factory_name}**{suffix}")
+                        if assessment.get("assessor_notes"):
+                            st.caption(assessment.get("assessor_notes"))
+                    displayed_sources = set()
                     for obs, src, factory_name in evidence_rows:
-                        source_name = src.get("author_or_community") or src.get("source_name") or src.get("title") or "Fonte comunitária"
+                        source_name = src.get("author_or_community") or src.get("title") or "Fonte comunitária"
                         date_text = str(src.get("published_at") or src.get("captured_at") or "Data não informada")[:10]
                         claim = obs.get("claim") or obs.get("observation") or "Avaliação registrada sem descrição textual."
-                        st.markdown(f"- **{factory_name}** · {source_name} · {date_text}  \n  {claim}")
+                        st.markdown(f"- **{factory_name}** · {source_name} · {date_text}  \\n  {claim}")
                         if src.get("url"):
                             st.markdown(f"  [Abrir fonte]({src['url']})")
-                    if not evidence_rows:
-                        st.caption("Evidência vinculada ainda sem detalhes disponíveis.")
-                    
+                        displayed_sources.add(src.get("id"))
+                    # Parte das avaliações é sustentada por watch_evidence_links,
+                    # sem cópia redundante em factory_observations.
+                    for link in links_by_watch.get(watch.get("watch_id"), []):
+                        src = source_by_id.get(link.get("evidence_source_id"), {})
+                        if src.get("id") in displayed_sources or not (src.get("url") or src.get("title")):
+                            continue
+                        if src.get("audit_status") in ("inaccessible", "mismatch"):
+                            continue
+                        source_name = src.get("author_or_community") or src.get("title") or "Fonte vinculada"
+                        date_text = str(src.get("published_at") or src.get("captured_at") or "Data não informada")[:10]
+                        note = link.get("relevance_note") or "Fonte vinculada à referência."
+                        st.markdown(f"- **Fonte de evidência** · {source_name} · {date_text}  \\n  {note}")
+                        if src.get("url"):
+                            st.markdown(f"  [Abrir fonte]({src['url']})")
+                        displayed_sources.add(src.get("id"))
+                    if not assessment_rows and not evidence_rows and not displayed_sources:
+                        st.caption("Avaliação registrada; detalhes das fontes ainda precisam ser revisados.")
+
 render_classified_references(tab_nwbig, "NWBIG", "nwbig_tab")
 render_classified_references(tab_superrep, "Super Rep", "superrep_tab")
 
