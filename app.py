@@ -357,6 +357,8 @@ def reference_intelligence(watch):
                 tiers.add("NWBIG")
             elif category == "super_rep":
                 tiers.add("Super Rep")
+            elif category == "replica":
+                tiers.add("Replica")
         label = str(version.get("version_label") or "").strip().casefold()
         if label.startswith("replica —") or label.startswith("replica -"):
             tiers.add("Replica")
