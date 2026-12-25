@@ -473,7 +473,7 @@ tab_catalog, tab_nwbig, tab_superrep, tab_factories, tab_compare, tab_genuine, t
 def render_classified_references(tab, tier, key_prefix):
     with tab:
         st.subheader("Referências " + tier)
-        st.caption("Exibição baseada em rótulo editorial explícito e evidência comunitária vinculada. Cada menção permanece atribuída à sua fonte; não representa consenso universal.")
+        st.caption("Exibição baseada em avaliações editoriais estruturadas e evidências comunitárias vinculadas. Cada menção permanece atribuída à sua fonte; não representa consenso universal.")
         brand_choices = ["Todas"] + sorted({str(w.get("brand")) for w in watches if w.get("brand")})
         chosen_brand = st.selectbox("Marca", brand_choices, key=key_prefix + "_brand")
         classified = []
@@ -539,7 +539,7 @@ def render_classified_references(tab, tier, key_prefix):
                         source_name = src.get("author_or_community") or src.get("title") or "Fonte comunitária"
                         date_text = str(src.get("published_at") or src.get("captured_at") or "Data não informada")[:10]
                         claim = obs.get("claim") or obs.get("observation") or "Avaliação registrada sem descrição textual."
-                        st.markdown(f"- **{factory_name}** · {source_name} · {date_text}  \\n  {claim}")
+                        st.markdown(f"- **{factory_name}** · {source_name} · {date_text}  \n  {claim}")
                         if src.get("url"):
                             st.markdown(f"  [Abrir fonte]({src['url']})")
                         displayed_sources.add(src.get("id"))
@@ -554,7 +554,7 @@ def render_classified_references(tab, tier, key_prefix):
                         source_name = src.get("author_or_community") or src.get("title") or "Fonte vinculada"
                         date_text = str(src.get("published_at") or src.get("captured_at") or "Data não informada")[:10]
                         note = link.get("relevance_note") or "Fonte vinculada à referência."
-                        st.markdown(f"- **Fonte de evidência** · {source_name} · {date_text}  \\n  {note}")
+                        st.markdown(f"- **Fonte de evidência** · {source_name} · {date_text}  \n  {note}")
                         if src.get("url"):
                             st.markdown(f"  [Abrir fonte]({src['url']})")
                         displayed_sources.add(src.get("id"))
