@@ -266,6 +266,16 @@ def source_origin(source):
             return None
     return None
 
+def source_dedup_key(source):
+    """Uma publicação/URL conta uma única vez, mesmo se houver vários registros internos."""
+    source = source or {}
+    url = str(source.get("url") or "").strip()
+    if url:
+        return "url:" + url.rstrip("/").casefold()
+    title = str(source.get("title") or source.get("source_name") or "").strip().casefold()
+    return "title:" + title if title else "id:" + str(source.get("id") or "")
+
+
 def category_evidence_gate(version_id, category):
     # Regra editorial atual: uma única fonte comunitária relevante já pode ser exibida.
     # A quantidade de fontes e o nível da evidência continuam visíveis para contextualizar.
@@ -286,6 +296,7 @@ def reference_intelligence(watch):
         factory = factory_by_id.get(version.get("factory_id"), {})
         version_obs = observations_by_version.get(version.get("id"), [])
         evidence = []
+        evidence_seen = set()
         positive_count = 0
         for obs in version_obs:
             src = source_by_id.get(obs.get("evidence_source_id"), {})
@@ -293,6 +304,10 @@ def reference_intelligence(watch):
                 continue
             if src.get("audit_status") in ("inaccessible", "mismatch"):
                 continue
+            source_key = source_dedup_key(src)
+            if source_key in evidence_seen:
+                continue
+            evidence_seen.add(source_key)
             evidence.append((obs, src))
             if obs.get("sentiment") == "positive":
                 positive_count += 1
@@ -497,6 +512,7 @@ def render_classified_references(tab, tier, key_prefix):
                     st.markdown(f"**{watch.get('brand') or ''} · {watch.get('model') or ''}**")
                     st.markdown(f"**Referência {watch.get('reference') or 'não informada'}**")
                     evidence_rows = []
+                    evidence_seen_keys = set()
                     assessment_rows = []
                     for version in versions_by_watch.get(watch.get("watch_id"), []):
                         version_assessments = []
@@ -523,6 +539,10 @@ def render_classified_references(tab, tier, key_prefix):
                             src = source_by_id.get(obs.get("evidence_source_id"), {})
                             if not (src.get("url") or src.get("title")) or src.get("audit_status") in ("inaccessible", "mismatch"):
                                 continue
+                            source_key = source_dedup_key(src)
+                            if source_key in evidence_seen_keys:
+                                continue
+                            evidence_seen_keys.add(source_key)
                             evidence_rows.append((obs, src, factory.get("name") or "Fábrica não informada"))
                     for assessment, factory_name in assessment_rows:
                         details = []
@@ -542,12 +562,13 @@ def render_classified_references(tab, tier, key_prefix):
                         st.markdown(f"- **{factory_name}** · {source_name} · {date_text}  \n  {claim}")
                         if src.get("url"):
                             st.markdown(f"  [Abrir fonte]({src['url']})")
-                        displayed_sources.add(src.get("id"))
+                        displayed_sources.add(source_dedup_key(src))
                     # Parte das avaliações é sustentada por watch_evidence_links,
                     # sem cópia redundante em factory_observations.
                     for link in links_by_watch.get(watch.get("watch_id"), []):
                         src = source_by_id.get(link.get("evidence_source_id"), {})
-                        if src.get("id") in displayed_sources or not (src.get("url") or src.get("title")):
+                        source_key = source_dedup_key(src)
+                        if source_key in displayed_sources or not (src.get("url") or src.get("title")):
                             continue
                         if src.get("audit_status") in ("inaccessible", "mismatch"):
                             continue
@@ -557,7 +578,7 @@ def render_classified_references(tab, tier, key_prefix):
                         st.markdown(f"- **Fonte de evidência** · {source_name} · {date_text}  \n  {note}")
                         if src.get("url"):
                             st.markdown(f"  [Abrir fonte]({src['url']})")
-                        displayed_sources.add(src.get("id"))
+                        displayed_sources.add(source_key)
                     if not assessment_rows and not evidence_rows and not displayed_sources:
                         st.caption("Avaliação registrada; detalhes das fontes ainda precisam ser revisados.")
 
