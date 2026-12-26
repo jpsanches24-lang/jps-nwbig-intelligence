@@ -146,7 +146,7 @@ HEADERS = {
     "Accept-Profile": "public",
 }
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=900, show_spinner=False)
 def fetch_all_tables():
     # Consultas independentes em paralelo: reduz a espera inicial e em cada
     # atualização do Streamlit sem alterar o conteúdo nem a estrutura do banco.
@@ -174,7 +174,7 @@ def fetch_all_tables():
                 f"{BASE_URL}/{table}",
                 headers=HEADERS,
                 params={"select": "*", "order": order, "limit": limit},
-                timeout=12,
+                timeout=8,
             )
             if response.status_code != 200:
                 return key, [], f"{response.status_code}: {response.text[:300]}"
@@ -183,7 +183,7 @@ def fetch_all_tables():
             return key, [], str(exc)
 
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=10) as pool:
+    with ThreadPoolExecutor(max_workers=len(specs)) as pool:
         loaded = list(pool.map(load_one, specs.items()))
 
     # load_one retorna (chave, dados, erro); convertemos explicitamente
