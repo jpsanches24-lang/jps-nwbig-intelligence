@@ -494,11 +494,20 @@ else:
                     st.caption("Classificação e fabricante dependem das evidências cadastradas; ausência de dados não é uma avaliação negativa.")
 
 # Renderização sob demanda: somente a seção selecionada é construída.
-app_section = st.selectbox(
-    "Seção do aplicativo",
-    ["⌚ Catálogo", "🏆 NWBIG", "💎 Super Rep", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas", "🧠 Inteligência editorial", "📡 Monitoramento"],
-    key="app_section",
+st.markdown("### Classificações principais")
+main_section = st.radio(
+    "Explore as classificações",
+    ["🏆 NWBIG", "💎 Super Rep", "🔹 Réplica"],
+    horizontal=True,
+    key="main_section",
+    label_visibility="collapsed",
 )
+other_section = st.selectbox(
+    "Outras áreas do Intelligence",
+    ["Classificações principais", "⌚ Catálogo", "🏭 Fábricas", "⚖️ Comparar referência", "💰 Genuínos e preços", "📚 Evidências", "🔎 Procedência e alertas", "🧠 Inteligência editorial", "📡 Monitoramento"],
+    key="other_section",
+)
+app_section = main_section if other_section == "Classificações principais" else other_section
 
 def render_classified_references(tier, key_prefix):
     st.subheader("Referências " + tier)
@@ -600,6 +609,8 @@ if app_section == "🏆 NWBIG":
     render_classified_references("NWBIG", "nwbig_tab")
 elif app_section == "💎 Super Rep":
     render_classified_references("Super Rep", "superrep_tab")
+elif app_section == "🔹 Réplica":
+    render_classified_references("Replica", "replica_tab")
 
 if app_section == "⌚ Catálogo":
     st.subheader("Catálogo de relógios")
