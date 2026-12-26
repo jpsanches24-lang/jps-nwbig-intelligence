@@ -276,10 +276,13 @@ def source_dedup_key(source):
     return "title:" + title if title else "id:" + str(source.get("id") or "")
 
 
+observations_by_version_category = defaultdict(list)
+for observation in observations:
+    observations_by_version_category[(observation.get("factory_model_version_id"), observation.get("category"))].append(observation)
+
 def category_evidence_gate(version_id, category):
-    # Regra editorial atual: uma única fonte comunitária relevante já pode ser exibida.
-    # A quantidade de fontes e o nível da evidência continuam visíveis para contextualizar.
-    relevant = [obs for obs in observations if obs.get("factory_model_version_id") == version_id and obs.get("category") == category]
+    # Índice por versão/categoria evita varrer todas as observações repetidamente.
+    relevant = observations_by_version_category.get((version_id, category), [])
     linked_sources = [source_by_id.get(obs.get("evidence_source_id"), {}) for obs in relevant]
     origins = {source_origin(src) for src in linked_sources if source_origin(src)}
     firsthand = any(obs.get("evidence_level") in ("firsthand", "documented_test") for obs in relevant)
@@ -368,6 +371,13 @@ def reference_intelligence(watch):
     tier_order = [tier for tier in ("NWBIG", "Super Rep", "Replica") if tier in tiers]
     classification = " · ".join(tier_order) if tier_order else "Não classificado"
     return classification, (candidates[0] if candidates else None)
+
+# Calcula a inteligência de cada referência uma única vez por execução do app.
+# As abas reutilizam o resultado em vez de repetir a mesma análise.
+reference_intelligence_by_watch = {
+    watch.get("watch_id"): reference_intelligence(watch)
+    for watch in watches
+}
 
 # Navegação principal por marca → modelo → referência.
 # A página inicial começa apenas com os wordmarks das marcas.
@@ -461,7 +471,7 @@ else:
                         )
                     st.markdown(f"**{selected_brand} · {selected_model}**")
                     st.markdown(f"**Ref. {watch.get('reference') or 'Não informada'}**")
-                    classification, best_factory = reference_intelligence(watch)
+                    classification, best_factory = reference_intelligence_by_watch.get(watch.get("watch_id"), ("Não classificado", None))
                     displayed_tiers = classification.split(" · ")
                     if "NWBIG" in displayed_tiers:
                         st.success("NWBIG")
