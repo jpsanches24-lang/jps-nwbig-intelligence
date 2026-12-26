@@ -251,8 +251,27 @@ assessments_by_version = defaultdict(list)
 for assessment in assessments:
     assessments_by_version[assessment.get("factory_model_version_id")].append(assessment)
 versions_by_watch = defaultdict(list)
+versions_by_factory = defaultdict(list)
 for version in versions:
     versions_by_watch[version.get("watch_id")].append(version)
+    versions_by_factory[version.get("factory_id")].append(version)
+
+observations_by_source = defaultdict(list)
+observation_source_ids = set()
+for observation in observations:
+    source_id = observation.get("evidence_source_id")
+    if source_id:
+        observations_by_source[source_id].append(observation)
+        observation_source_ids.add(source_id)
+
+source_relationships_by_source = defaultdict(list)
+for relationship in evidence_source_relationships:
+    source_id = relationship.get("source_id")
+    related_source_id = relationship.get("related_source_id")
+    if source_id:
+        source_relationships_by_source[source_id].append(relationship)
+    if related_source_id and related_source_id != source_id:
+        source_relationships_by_source[related_source_id].append(relationship)
 
 def source_origin(source):
     origin = (source or {}).get("author_or_community")
@@ -1029,13 +1048,10 @@ if app_section == "📚 Evidências":
                     st.caption(f"Última auditoria: {source['audited_at']}")
                 if source.get("url"):
                     st.markdown(f"[Abrir fonte original]({source['url']})")
-                related = [o for o in observations if o.get("evidence_source_id") == source.get("id")]
+                related = observations_by_source.get(source.get("id"), [])
                 reference_links = links_by_source.get(source.get("id"), [])
                 st.caption(f"{len(related)} observação(ões) de fábrica · {len(reference_links)} vínculo(s) direto(s) com referência(s)")
-                source_relations = [
-                    rel for rel in evidence_source_relationships
-                    if rel.get("source_id") == source.get("id") or rel.get("related_source_id") == source.get("id")
-                ]
+                source_relations = source_relationships_by_source.get(source.get("id"), [])
                 if source_relations:
                     st.markdown("**Relações editoriais desta fonte**")
                     for rel in source_relations:
@@ -1061,7 +1077,7 @@ if app_section == "🔎 Procedência e alertas":
     coverage_rows = []
     for watch in watches:
         watch_id = watch.get("watch_id")
-        watch_versions = [v for v in versions if v.get("watch_id") == watch_id]
+        watch_versions = versions_by_watch.get(watch_id, [])
         watch_version_ids = {v.get("id") for v in watch_versions}
         watch_observations = [o for o in observations if o.get("factory_model_version_id") in watch_version_ids]
         direct_links = links_by_watch.get(watch_id, [])
@@ -1090,7 +1106,7 @@ if app_section == "🔎 Procedência e alertas":
     for version in versions:
         factory = factory_by_id.get(version.get("factory_id"), {})
         watch = watch_by_id.get(version.get("watch_id"), {})
-        version_obs = [o for o in observations if o.get("factory_model_version_id") == version.get("id")]
+        version_obs = observations_by_version.get(version.get("id"), [])
         linked_sources = {o.get("evidence_source_id") for o in version_obs if o.get("evidence_source_id")}
         identity = factory.get("identity_confidence", "unverified")
         if identity in ("unverified", "disputed"):
@@ -1149,7 +1165,7 @@ if app_section == "🔎 Procedência e alertas":
     st.markdown("### Verificação de fontes e atribuições")
     st.write("Uma fonte pode mencionar uma fábrica sem comprovar que a unidade analisada foi produzida por ela. Por isso, o sistema mantém separadas a atribuição comunitária, a identidade da fábrica e a evidência técnica.")
     for factory in factories:
-        factory_versions = [v for v in versions if v.get("factory_id") == factory.get("id")]
+        factory_versions = versions_by_factory.get(factory.get("id"), [])
         with st.expander(f"{factory.get('name')} · identidade: {factory.get('identity_confidence', 'unverified')}"):
             st.write(factory.get("notes") or "Sem nota de procedência.")
             if not factory_versions:
@@ -1169,7 +1185,7 @@ if app_section == "🧠 Inteligência editorial":
     pending_audit = sum(1 for src in sources if src.get("audit_status", "not_checked") == "not_checked")
     inaccessible = sum(1 for src in sources if src.get("audit_status") == "inaccessible")
     mismatched = sum(1 for src in sources if src.get("audit_status") == "mismatch")
-    unlinked_sources = sum(1 for src in sources if not links_by_source.get(src.get("id")) and not any(obs.get("evidence_source_id") == src.get("id") for obs in observations))
+    unlinked_sources = sum(1 for src in sources if not links_by_source.get(src.get("id")) and src.get("id") not in observation_source_ids)
 
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("Fontes cadastradas", total_sources)
@@ -1245,9 +1261,8 @@ if app_section == "🧠 Inteligência editorial":
         missing = []
         for component_key, component_label in core_components.items():
             has_observation = any(
-                obs.get("factory_model_version_id") in {v.get("id") for v in watch_versions}
-                and obs.get("category") == component_key
-                for obs in observations
+                observations_by_version_category.get((version.get("id"), component_key))
+                for version in watch_versions
             )
             if not has_observation:
                 missing.append(component_label)
