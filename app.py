@@ -505,7 +505,7 @@ def render_classified_references(tab, tier, key_prefix):
         chosen_brand = st.selectbox("Marca", brand_choices, key=key_prefix + "_brand")
         classified = []
         for watch in watches:
-            classification, best_factory = reference_intelligence(watch)
+            classification, best_factory = reference_intelligence_by_watch.get(watch.get("watch_id"), ("Não classificado", None))
             if tier in classification.split(" · ") and (chosen_brand == "Todas" or watch.get("brand") == chosen_brand):
                 classified.append((watch, best_factory))
         classified.sort(key=lambda item: (str(item[0].get("brand") or ""), str(item[0].get("reference") or "")))
