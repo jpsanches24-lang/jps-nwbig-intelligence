@@ -170,15 +170,25 @@ def fetch_all_tables():
     def load_one(item):
         key, (table, order, limit) = item
         try:
-            response = requests.get(
-                f"{BASE_URL}/{table}",
-                headers=HEADERS,
-                params={"select": "*", "order": order, "limit": limit},
-                timeout=8,
-            )
-            if response.status_code != 200:
-                return key, [], f"{response.status_code}: {response.text[:300]}"
-            return key, response.json(), None
+            # PostgREST limita cada resposta; tabelas com mais de 1.000 linhas
+            # precisam de páginas sucessivas para não desaparecerem da análise.
+            rows = []
+            offset = 0
+            while True:
+                response = requests.get(
+                    f"{BASE_URL}/{table}",
+                    headers=HEADERS,
+                    params={"select": "*", "order": order, "limit": limit, "offset": offset},
+                    timeout=8,
+                )
+                if response.status_code != 200:
+                    return key, [], f"{response.status_code}: {response.text[:300]}"
+                page = response.json()
+                rows.extend(page)
+                if len(page) < limit:
+                    break
+                offset += limit
+            return key, rows, None
         except requests.RequestException as exc:
             return key, [], str(exc)
 
