@@ -1,0 +1,9 @@
+{
+  "name": "jps-nwbig-intelligence",
+  "compatibility_date": "2026-12-27",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": false
+  }
+}
