@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101113">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="JPS Watch Intelligence">
+  <meta name="description" content="JPS Watch Intelligence — pesquisa independente de relojoaria.">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <title>JPS Watch Intelligence</title>
+  <style>
+    *{box-sizing:border-box} html,body{margin:0;min-height:100%;background:#0b0c0e;color:#eee9df;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    body{min-height:100svh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% -10%,#30291e 0%,#111214 48%,#0b0c0e 100%)}
+    main{width:min(100%,480px);text-align:center;border:1px solid #66543a;border-radius:12px;padding:34px 24px;background:linear-gradient(145deg,rgba(34,31,25,.97),rgba(13,14,16,.98));box-shadow:0 20px 60px #0008}
+    img{width:94px;height:94px;margin:0 auto 22px;display:block}
+    .eyebrow{font-size:10px;letter-spacing:2.6px;color:#bca477;text-transform:uppercase}
+    h1{font-family:Georgia,serif;font-weight:400;letter-spacing:1px;font-size:clamp(28px,8vw,40px);line-height:1.1;margin:16px 0 10px}
+    h1 span{color:#e4d1a6;font-style:italic}
+    p{color:#aaa49a;font-size:14px;line-height:1.65;margin:0 auto 26px;max-width:340px}
+    a{display:block;text-decoration:none;background:#c5a66e;color:#171511;font-weight:700;letter-spacing:.5px;padding:16px 18px;border-radius:7px}
+    small{display:block;color:#827a6b;font-size:11px;line-height:1.5;margin-top:18px}
+  </style>
+</head>
+<body>
+  <main>
+    <img src="./icon.svg" alt="JPS">
+    <div class="eyebrow">Independent Horology Research</div>
+    <h1>JPS <span>NWBIG</span><br>INTELLIGENCE</h1>
+    <p>Pesquisa, análise e inteligência de mercado relojoeiro em um só lugar.</p>
+    <a href="https://jps-nwbig-intelligence-bwawvcrxfyxcds57fzz93w.streamlit.app/">ABRIR PLATAFORMA</a>
+    <small>Os dados e as classificações continuam no banco original da plataforma.</small>
+  </main>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
+  </script>
+</body>
+</html>
