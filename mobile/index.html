@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#101113"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="JPS Watch Intelligence">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon.svg"><title>JPS Watch Intelligence</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0b0c0e;color:#eee9df;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header{padding:26px 18px 18px;text-align:center;border-bottom:1px solid #4e412d;background:linear-gradient(150deg,#242018,#0c0d0f)}.mark{width:58px;height:58px}header h1{font:30px Georgia,serif;letter-spacing:1px;margin:12px 0 5px}header p{color:#a9a298;font-size:12px;letter-spacing:1.4px;margin:0}.wrap{max-width:760px;margin:auto;padding:18px 14px 40px}.stats{display:flex;justify-content:space-around;color:#bca477;font-size:12px;padding:12px 0}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0 16px}.tab{border:1px solid #67563b;border-radius:8px;background:#171613;color:#c9b98f;padding:13px 4px;font-weight:700;font-size:12px}.tab.active{background:#c5aa72;color:#17130d;border-color:#e0c68f}.search{width:100%;background:#171819;color:#f5f0e7;border:1px solid #49433a;border-radius:8px;padding:14px;font-size:16px;margin-bottom:12px}.status{color:#a9a298;font-size:12px;margin:10px 2px}.card{border:1px solid #4b4232;background:linear-gradient(145deg,#191916,#111214);border-radius:9px;padding:14px;margin:9px 0}.brand{font-size:10px;letter-spacing:1.5px;color:#c2a66f;text-transform:uppercase}.ref{font:20px Georgia,serif;margin:5px 0}.model{font-size:13px;color:#b6b0a6}.pill{display:inline-block;border:1px solid #6a5838;color:#d7c28f;padding:5px 8px;border-radius:20px;font-size:10px;margin-top:10px}.empty{text-align:center;color:#aaa;padding:28px 10px}.error{border:1px solid #8a5146;color:#f0b4a7;padding:12px;border-radius:8px;font-size:13px}.foot{text-align:center;color:#716b60;font-size:10px;padding:24px 0}
+*{box-sizing:border-box}body{margin:0;background:#0b0c0e;color:#eee9df;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header{padding:26px 18px 18px;text-align:center;border-bottom:1px solid #4e412d;background:linear-gradient(150deg,#242018,#0c0d0f)}.mark{width:58px;height:58px}header h1{font:30px Georgia,serif;letter-spacing:1px;margin:12px 0 5px}header p{color:#a9a298;font-size:12px;letter-spacing:1.4px;margin:0}.wrap{max-width:760px;margin:auto;padding:18px 14px 40px}.stats{display:flex;justify-content:space-around;color:#bca477;font-size:12px;padding:12px 0}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0 16px}.tab{border:1px solid #67563b;border-radius:8px;background:#171613;color:#c9b98f;padding:13px 4px;font-weight:700;font-size:12px}.tab.active{background:#c5aa72;color:#17130d;border-color:#e0c68f}.search{width:100%;background:#171819;color:#f5f0e7;border:1px solid #49433a;border-radius:8px;padding:14px;font-size:16px;margin-bottom:12px}.status{color:#a9a298;font-size:12px;margin:10px 2px}.card{border:1px solid #4b4232;background:linear-gradient(145deg,#191916,#111214);border-radius:9px;padding:14px;margin:9px 0}.brand{font-size:10px;letter-spacing:1.5px;color:#c2a66f;text-transform:uppercase}.ref{font:20px Georgia,serif;margin:5px 0}.model{font-size:13px;color:#b6b0a6}.pill{display:inline-block;border:1px solid #6a5838;color:#d7c28f;padding:5px 8px;border-radius:20px;font-size:10px;margin-top:10px}.empty{text-align:center;color:#aaa;padding:28px 10px}.error{border:1px solid #8a5146;color:#f0b4a7;padding:12px;border-radius:8px;font-size:13px}.watch-photo{width:100%;height:210px;object-fit:contain;background:#090a0b;border-radius:7px;margin:10px 0}.details{margin-top:12px;border-top:1px solid #40392d;padding-top:10px}.detail-title{color:#c2a66f;font-size:11px;letter-spacing:1px;margin:10px 0 6px;text-transform:uppercase}.factory{background:#201e19;border:1px solid #5a4a31;border-radius:7px;padding:10px;margin:7px 0}.factory strong{color:#e4d1a4}.muted{color:#9c968b;font-size:12px;line-height:1.5}.source-link{color:#d5bd86;text-decoration:underline;font-size:12px}.detail-toggle{background:transparent;color:#d2bc8a;border:1px solid #655338;border-radius:7px;padding:9px 12px;margin-top:10px;font-size:12px}..foot{text-align:center;color:#716b60;font-size:10px;padding:24px 0}
 </style></head><body>
 <header><img class="mark" src="./icon.svg" alt="JPS"><h1>JPS NWBIG INTELLIGENCE</h1><p>INDEPENDENT HOROLOGY RESEARCH</p></header>
 <main class="wrap">
@@ -25,17 +25,34 @@ function render(){
  const q=$("#search").value.trim().toLowerCase();
  const filtered=rows.filter(x=>x.editorial_classification===tier&&(!q||[x.reference,x.model,x.brand?.name,x.collection].join(" ").toLowerCase().includes(q)));
  $("#status").textContent=filtered.length+" referências nesta categoria";
- $("#results").innerHTML=filtered.length?filtered.map(x=>'<article class="card"><div class="brand">'+esc(x.brand?.name||"Marca não informada")+'</div><div class="ref">'+esc(x.reference)+'</div><div class="model">'+esc(x.model||"")+(x.collection?" · "+esc(x.collection):"")+'</div><span class="pill">'+esc(x.editorial_classification)+'</span></article>').join(""):'<div class="empty">Nenhuma referência encontrada nesta categoria.</div>';
+ $("#results").innerHTML=filtered.length?filtered.map(x=>{
+ const img=images.find(i=>i.watch_id===x.id&&i.is_primary)||images.find(i=>i.watch_id===x.id);
+ const versions=factoryVersions.filter(v=>v.watch_id===x.id);
+ const details=versions.length?versions.map(v=>{
+ const factory=v.factory?.name||"Fábrica não identificada";
+ const assessments=(v.assessments||[]).map(a=>'<div class="muted">'+esc(a.category||"Avaliação")+': '+(a.score==null?"Sem pontuação":esc(a.score))+' · confiança '+(a.confidence==null?"não informada":esc(a.confidence))+'</div>').join("");
+ const observations=(v.observations||[]).map(o=>'<p class="muted">'+esc(o.claim||"Observação sem descrição")+(o.evidence?.url?' · <a class="source-link" href="'+esc(o.evidence.url)+'" target="_blank" rel="noopener">fonte</a>':"")+'</p>').join("");
+ return '<div class="factory"><strong>'+esc(factory)+'</strong><div class="muted">'+esc(v.version_label||"Versão não especificada")+' · '+esc(v.status||"status não informado")+'</div>'+assessments+observations+'</div>';
+ }).join(""):'<p class="muted">Nenhum registro de fábrica vinculado a esta referência.</p>';
+ return '<article class="card"><div class="brand">'+esc(x.brand?.name||"Marca não informada")+'</div><div class="ref">'+esc(x.reference)+'</div><div class="model">'+esc(x.model||"")+(x.collection?" · "+esc(x.collection):"")+'</div>'+(img?'<img class="watch-photo" src="'+esc(img.image_url)+'" alt="'+esc(x.brand?.name||"Relógio")+' '+esc(x.reference)+'" loading="lazy" onerror="this.style.display=\'none\'">':'<div class="muted" style="margin-top:12px">Imagem ainda não cadastrada.</div>')+'<span class="pill">'+esc(x.editorial_classification)+'</span><div class="details"><div class="detail-title">Pesquisa de fabricantes</div>'+details+'</div></article>';
+ }).join(""):'<div class="empty">Nenhuma referência encontrada nesta categoria.</div>';
 }
+let images=[],factoryVersions=[];
 async function load(){
  try{
- const url=SUPABASE_URL+"/rest/v1/watch_references?select=id,model,reference,collection,editorial_classification,brand:brands(name)&order=reference.asc&limit=1000";
- const res=await fetch(url,{headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY}});
- if(!res.ok)throw new Error("Supabase respondeu HTTP "+res.status+" — verifique as permissões públicas de leitura.");
- rows=await res.json();
+ const headers={apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY};
+ const base=SUPABASE_URL+"/rest/v1/";
+ const requests=[
+ fetch(base+"watch_references?select=id,model,reference,collection,editorial_classification,brand:brands(name)&order=reference.asc&limit=1000",{headers}),
+ fetch(base+"watch_images?select=watch_id,image_url,source_url,is_primary,display_order&order=is_primary.desc,display_order.asc&limit=2000",{headers}),
+ fetch(base+"factory_model_versions?select=id,watch_id,version_label,status,notes,first_seen_at,last_seen_at,factory:factories(name),assessments:factory_assessments(category,score,confidence,evidence_count,assessed_at,assessor_notes),observations:factory_observations(category,claim,sentiment,evidence_level,observed_at,evidence:evidence_sources(title,url,author_or_community,published_at))&limit=2000",{headers})
+ ];
+ const responses=await Promise.all(requests);
+ for(const res of responses)if(!res.ok)throw new Error("Falha ao carregar dados complementares (HTTP "+res.status+").");
+ [rows,images,factoryVersions]=await Promise.all(responses.map(res=>res.json()));
  $("#total").textContent=rows.length+" referências carregadas";
  render();
- }catch(e){$("#total").textContent="Catálogo indisponível";$("#status").innerHTML='<div class="error">'+esc(e.message)+'</div>';$("#results").innerHTML='<div class="empty">A interface está no ar, mas a leitura do catálogo não foi autorizada. Nenhum dado foi alterado.</div>';}
+ }catch(e){$("#total").textContent="Catálogo parcialmente indisponível";$("#status").innerHTML='<div class="error">'+esc(e.message)+'</div>';$("#results").innerHTML='<div class="empty">Não foi possível carregar todos os detalhes. O catálogo original permanece intacto.</div>';}
 }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{tier=b.dataset.tier;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));render()}));
 $("#search").addEventListener("input",render);
