@@ -103,7 +103,15 @@ def main():
                 # providers that have returned 429/404. Successful feeds keep their
                 # configured polling interval.
                 normal_interval = int(target.get("poll_interval_minutes") or 120)
-                retry_interval = max(normal_interval, 360) if target.get("last_error") else normal_interval
+                last_error = (target.get("last_error") or "").lower()
+                # Evita insistir em feeds que estão limitando ou recusando a coleta.
+                # 429 recebe 12h de respiro; 404 recebe 24h; demais falhas, 6h.
+                if "429" in last_error or "too many requests" in last_error:
+                    retry_interval = max(normal_interval, 720)
+                elif "404" in last_error or "not found" in last_error:
+                    retry_interval = max(normal_interval, 1440)
+                else:
+                    retry_interval = max(normal_interval, 360) if last_error else normal_interval
                 if age_minutes < retry_interval:
                     continue
 
