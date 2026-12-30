@@ -325,7 +325,9 @@ def is_family_level_only(version):
     label = str((version or {}).get("version_label") or "").casefold()
     text = notes + " " + label
     family_markers = (
-        "family-level", "associação por família", "associacao por familia",
+        "family-level", "family recommendation", "family-level recommendation",
+        "family-level association", "recomendação de família", "recomendacao de familia",
+        "associação por família", "associacao por familia",
         "aplicação editorial por família", "aplicacao editorial por familia",
         "não confirma o sufixo", "nao confirma o sufixo",
         "sem sufixo", "não confirmada para esta referência",
