@@ -706,19 +706,21 @@ def render_classified_references(tier, key_prefix):
                     if src.get("url"):
                         st.markdown(f"  [Abrir fonte]({src['url']})")
                     displayed_sources.add(source_dedup_key(src))
-                # Exibir apenas fontes acessíveis e editorialmente vinculadas à referência.
+                # Preservar o crédito das fontes ligadas à referência, inclusive
+                # menções históricas ou pendentes de auditoria. O status aparece
+                # como contexto, não como filtro para apagar recomendação registrada.
                 for link in links_by_watch.get(watch.get("watch_id"), []):
                     src = source_by_id.get(link.get("evidence_source_id"), {})
                     source_key = source_dedup_key(src)
-                    if (link.get("link_status") != "editorial_match"
-                            or src.get("audit_status") != "accessible"
-                            or source_key in displayed_sources
-                            or not (src.get("url") or src.get("title"))):
+                    if (source_key in displayed_sources
+                            or not (src.get("url") or src.get("title") or src.get("source_name"))):
                         continue
-                    source_name = src.get("author_or_community") or src.get("title") or "Fonte vinculada"
+                    source_name = src.get("author_or_community") or src.get("title") or src.get("source_name") or "Fonte vinculada"
                     date_text = str(src.get("published_at") or src.get("captured_at") or "Data não informada")[:10]
-                    note = link.get("relevance_note") or "Fonte vinculada à referência."
-                    st.markdown(f"- **Fonte de evidência** · {source_name} · {date_text}  \n  {note}")
+                    link_status = link.get("link_status") or "vínculo não especificado"
+                    audit_status = src.get("audit_status") or "auditoria pendente"
+                    note = link.get("relevance_note") or "Fonte registrada para esta referência."
+                    st.markdown(f"- **Fonte creditada** · {source_name} · {date_text} · vínculo: {link_status} · auditoria: {audit_status}  \\n  {note}")
                     if src.get("url"):
                         st.markdown(f"  [Abrir fonte]({src['url']})")
                     displayed_sources.add(source_key)
