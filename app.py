@@ -595,7 +595,7 @@ else:
                     if not any(tier in displayed_tiers for tier in ("NWBIG", "Super Rep", "Replica")):
                         st.caption("Classificação: em avaliação")
                     if best_factory:
-                        st.markdown(f"**Fábrica mais comentada nas fontes:** {best_factory['factory']}")
+                        st.markdown(f"**Fábrica com maior volume de evidências verificadas:** {best_factory['factory']}")
                         if best_factory["score"] is not None:
                             st.caption(f"Avaliação média registrada: {best_factory['score']:.1f}/10")
                         else:
@@ -603,8 +603,8 @@ else:
                         if best_factory["sources"]:
                             st.caption("Fontes: " + " · ".join(best_factory["sources"][:2]))
                     else:
-                        st.caption("Fábrica mais comentada: ainda sem fontes vinculadas suficientes")
-                    st.caption("Classificação e fabricante dependem das evidências cadastradas; ausência de dados não é uma avaliação negativa.")
+                        st.caption("Sem evidências verificadas suficientes para destacar uma fábrica neste resumo")
+                    st.caption("Este resumo destaca apenas fábricas com observações verificadas e fontes acessíveis; não substitui a lista completa de fábricas e recomendações exibida nos detalhes. Ausência de destaque não é avaliação negativa.")
 
 # Renderização sob demanda: somente a seção selecionada é construída.
 st.markdown("### Classificações principais")
