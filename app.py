@@ -733,6 +733,33 @@ def render_classified_references(tier, key_prefix):
                     if src.get("url"):
                         st.markdown(f"  [Abrir fonte]({src['url']})")
                     displayed_sources.add(source_dedup_key(src))
+                # Fontes ligadas diretamente à referência são exibidas como
+                # contexto geral. Não são atribuídas a uma fábrica específica.
+                direct_source_rows = []
+                direct_source_seen = set()
+                for link in links_by_watch.get(watch.get("watch_id"), []):
+                    src = source_by_id.get(link.get("evidence_source_id"), {})
+                    if not (src.get("url") or src.get("title")):
+                        continue
+                    source_key = source_dedup_key(src)
+                    if source_key in direct_source_seen or source_key in displayed_sources:
+                        continue
+                    direct_source_seen.add(source_key)
+                    direct_source_rows.append((link, src))
+                if direct_source_rows:
+                    st.markdown("**Fontes relacionadas à referência (contexto geral; não atribuídas a uma fábrica específica)**")
+                    for link, src in direct_source_rows[:8]:
+                        source_name = src.get("author_or_community") or src.get("title") or "Fonte comunitária"
+                        date_text = str(src.get("published_at") or src.get("captured_at") or "Data não informada")[:10]
+                        status_text = link.get("link_status") or "status não informado"
+                        relevance = link.get("relevance_note") or src.get("title") or ""
+                        st.markdown(f"- {source_name} · {date_text} · {status_text}")
+                        if relevance:
+                            st.caption(relevance)
+                        if src.get("url"):
+                            st.markdown(f"  [Abrir publicação]({src['url']})")
+                    if len(direct_source_rows) > 8:
+                        st.caption(f"Mais {len(direct_source_rows) - 8} fontes relacionadas disponíveis no painel de evidências.")
                 # Quando não há observação ligada à versão, a anotação
                 # editorial permanece visível em assessor_notes acima; não
                 # acrescentamos fontes genéricas da referência como se fossem
