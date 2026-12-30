@@ -162,8 +162,8 @@ def main():
                             "run_id": run_id, "target_id": target["id"], "watch_id": watch_id,
                             "evidence_source_id": existing_source_id, "title": title,
                             "discovered_url": url, "published_at": published_at,
-                            "discovery_status": "existing_source_other_reference_needs_review",
-                            "detail": "Fonte ja vinculada a outra referencia; nenhum vinculo automatico criado."
+                            "discovery_status": "linked_needs_review",
+                            "detail": "Revisao obrigatoria: fonte ja vinculada a outra referencia. Nenhum novo vinculo foi criado; confirmar manualmente a correspondencia antes de qualquer uso editorial."
                         })
                         continue
                     existing_link = rest_get("watch_evidence_links", {
