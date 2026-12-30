@@ -627,7 +627,7 @@ def render_classified_references(tier, key_prefix):
     if tier == "Replica":
         st.caption("Aba residual do catálogo: referências sem classificação NWBIG ou Super Rep validada. A inclusão aqui não confirma a existência de uma réplica comercial nem identifica uma fábrica.")
     else:
-        st.caption("Exibição baseada em avaliações editoriais e fontes acessíveis vinculadas editorialmente à referência exata. Cada menção permanece atribuída à sua fonte; não representa consenso universal.")
+        st.caption("Exibição de recomendações NWBIG e Super Rep registradas no catálogo. Menções antigas também são mantidas, com crédito à fonte e à fábrica associada; cada anotação representa a posição daquela fonte, não um consenso universal.")
     brand_choices = ["Todas"] + sorted({str(w.get("brand")) for w in watches if w.get("brand")})
     chosen_brand = st.selectbox("Marca", brand_choices, key=key_prefix + "_brand")
     classified = []
