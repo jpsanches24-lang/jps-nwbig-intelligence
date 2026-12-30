@@ -357,6 +357,7 @@ def reference_intelligence(watch):
         evidence = []
         evidence_seen = set()
         positive_count = 0
+        positive_evidence_keys = set()
         for obs in version_obs:
             src = source_by_id.get(obs.get("evidence_source_id"), {})
             if not (src.get("url") or src.get("title") or src.get("source_name")):
@@ -369,7 +370,8 @@ def reference_intelligence(watch):
             evidence_seen.add(source_key)
             evidence.append((obs, src))
             if obs.get("sentiment") == "positive":
-                positive_count += 1
+                positive_evidence_keys.add(source_key)
+            positive_count = len(positive_evidence_keys)
             classification_text.extend([str(obs.get("claim") or ""), str(src.get("title") or ""), str(src.get("source_name") or "")])
         classification_text.append(str(version.get("version_label") or ""))
         # Registros históricos/inativos continuam alimentando a classificação e a trilha de evidências,
@@ -396,6 +398,7 @@ def reference_intelligence(watch):
                     if src.get("author_or_community") or src.get("title") or src.get("source_name")
                 )),
                 "evidence_keys": [source_dedup_key(src) for _, src in evidence],
+                "positive_evidence_keys": list(positive_evidence_keys),
             })
     # Consolida versões da mesma fábrica e deduplica URLs em toda a referência.
     # Isso evita que várias versões internas ou registros repetidos inflem a contagem.
@@ -403,11 +406,11 @@ def reference_intelligence(watch):
     for item in candidates:
         name = item["factory"]
         current = consolidated.setdefault(name, {
-            "factory": name, "evidence_keys": set(), "positive": 0,
+            "factory": name, "evidence_keys": set(), "positive_evidence_keys": set(),
             "scores": [], "sources": []
         })
         current["evidence_keys"].update(item.get("evidence_keys", []))
-        current["positive"] += item["positive"]
+        current["positive_evidence_keys"].update(item.get("positive_evidence_keys", []))
         if item["score"] is not None:
             current["scores"].append(item["score"])
         current["sources"].extend(item["sources"])
@@ -418,7 +421,7 @@ def reference_intelligence(watch):
         candidates.append({
             "factory": item["factory"],
             "score": sum(scores) / len(scores) if scores else None,
-            "positive": item["positive"],
+            "positive": len(item["positive_evidence_keys"]),
             "evidence_count": len(keys),
             "sources": list(dict.fromkeys(item["sources"])),
         })
