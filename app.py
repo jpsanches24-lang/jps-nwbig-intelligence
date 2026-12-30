@@ -646,6 +646,12 @@ def render_classified_references(tier, key_prefix):
                 evidence_rows = []
                 evidence_seen_keys = set()
                 assessment_rows = []
+                editorial_source_ids = {
+                    link.get("evidence_source_id")
+                    for link in links_by_watch.get(watch.get("watch_id"), [])
+                    if link.get("link_status") == "editorial_match"
+                    and source_by_id.get(link.get("evidence_source_id"), {}).get("audit_status") == "accessible"
+                }
                 for version in versions_by_watch.get(watch.get("watch_id"), []):
                     has_accessible_editorial_match = any(
                         link.get("link_status") == "editorial_match"
@@ -668,7 +674,9 @@ def render_classified_references(tier, key_prefix):
                             assessment_rows.append((assessment, factory.get("name") or "Fábrica não informada"))
                     for obs in observations_by_version.get(version.get("id"), []):
                         src = source_by_id.get(obs.get("evidence_source_id"), {})
-                        if not (src.get("url") or src.get("title")) or src.get("audit_status") != "accessible":
+                        if (obs.get("evidence_source_id") not in editorial_source_ids
+                                or not (src.get("url") or src.get("title"))
+                                or src.get("audit_status") != "accessible"):
                             continue
                         source_key = source_dedup_key(src)
                         if source_key in evidence_seen_keys:
