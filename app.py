@@ -319,6 +319,31 @@ def category_evidence_gate(version_id, category):
     return len(relevant) >= 1 and has_source, len(relevant), len(origins), firsthand
 
 
+def is_family_level_only(version):
+    """Evita recomendar fábrica quando a associação disponível é apenas por família/variante."""
+    notes = str((version or {}).get("notes") or "").casefold()
+    label = str((version or {}).get("version_label") or "").casefold()
+    text = notes + " " + label
+    family_markers = (
+        "family-level", "associação por família", "associacao por familia",
+        "aplicação editorial por família", "aplicacao editorial por familia",
+        "não confirma o sufixo", "nao confirma o sufixo",
+        "sem sufixo", "não confirmada para esta referência",
+        "nao confirmada para esta referencia",
+        "não confirma esta referência exata", "nao confirma esta referencia exata",
+        "exact suffix", "exact reference variant"
+    )
+    exact_markers = (
+        "exact-reference qc", "qc de referência exata", "qc de referencia exata",
+        "qc individual desta referência", "qc individual desta referencia",
+        "referência exata confirmada", "referencia exata confirmada",
+        "exact reference qc", "qc da referência exata", "qc da referencia exata"
+    )
+    return any(marker in text for marker in family_markers) and not any(
+        marker in text for marker in exact_markers
+    )
+
+
 def reference_intelligence(watch):
     watch_id = watch.get("watch_id")
     watch_versions = versions_by_watch.get(watch_id, [])
@@ -351,6 +376,7 @@ def reference_intelligence(watch):
         # Placeholders editoriais não podem ser apresentados como fábricas.
         if (evidence and factory_name
                 and factory_name.casefold() not in ("não identificada", "nao identificada", "unknown", "unidentified")
+                and not is_family_level_only(version)
                 and version.get("status") not in ("discontinued", "inactive")
                 and factory.get("status") not in ("discontinued", "inactive")):
             scores = [float(a.get("score")) for a in assessments_by_version.get(version.get("id"), [])
