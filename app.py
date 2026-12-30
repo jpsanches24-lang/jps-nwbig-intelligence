@@ -508,7 +508,16 @@ def reference_intelligence(watch):
                 "exact carbon suffix is a family-level mapping",
                 "exact gold finish/batch qc remains separate",
                 "family-level recommendation", "family-level opinion",
-                "exact reference mapping is family-level", "exact reference variant"
+                "exact reference mapping is family-level", "exact reference variant",
+                "associação por tamanho/movimento", "associacao por tamanho/movimento",
+                "associação por tamanho", "associacao por tamanho",
+                "referência exata não informada", "referencia exata nao informada",
+                "sufixo/bracelete não confirmado", "sufixo/bracelete nao confirmado",
+                "versão específica/sufixo não é mencionado",
+                "versao especifica/sufixo nao e mencionado",
+                "exact reference not stated", "exact suffix not stated",
+                "exact variant mapping remains pending", "variant-level review",
+                "family-level, disputed mapping", "family-level mapping only"
             )
             combined_text = version_text + " " + assessment_text
             # Um QC exato pode confirmar a identidade de uma unidade/fábrica,
