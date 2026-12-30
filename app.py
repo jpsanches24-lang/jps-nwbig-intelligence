@@ -392,6 +392,7 @@ def reference_intelligence(watch):
         # Placeholders editoriais não podem ser apresentados como fábricas.
         if (evidence and factory_name
                 and factory_name.casefold() not in ("não identificada", "nao identificada", "unknown", "unidentified")
+                and factory.get("identity_confidence") not in ("unverified", "disputed")
                 and not is_family_level_only(version)
                 and version.get("status") not in ("discontinued", "inactive")
                 and factory.get("status") not in ("discontinued", "inactive")):
