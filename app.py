@@ -456,27 +456,66 @@ def reference_intelligence(watch):
         item["positive"],
         item["score"] if item["score"] is not None else -1
     ), reverse=True)
-    # NWBIG e Super Rep só entram no catálogo principal quando há pelo menos
-    # uma fonte acessível vinculada editorialmente à referência exata.
-    # Um contador antigo em factory_assessments ou um rótulo em version_label,
-    # isoladamente, não comprova classificação comunitária.
+    # A classificação precisa ser sustentada por fonte acessível que esteja
+    # vinculada editorialmente à referência E ligada a uma observação da mesma
+    # versão e categoria. Uma fonte editorial genérica da referência não pode
+    # validar uma avaliação de fábrica/versão sem relação demonstrada.
+    # Avaliações explicitamente limitadas à família/variante não são promovidas
+    # ao cartão de referência exata, salvo quando há indicação explícita de QC
+    # da referência exata nos próprios registros da versão/avaliação.
     tiers = set()
+    editorial_source_ids = {
+        link.get("evidence_source_id")
+        for link in links_by_watch.get(watch_id, [])
+        if link.get("link_status") == "editorial_match"
+        and source_by_id.get(link.get("evidence_source_id"), {}).get("audit_status") == "accessible"
+    }
     for version in watch_versions:
         version_id = version.get("id")
-        has_accessible_editorial_match = any(
-            link.get("link_status") == "editorial_match"
-            and source_by_id.get(link.get("evidence_source_id"), {}).get("audit_status") == "accessible"
-            for link in links_by_watch.get(watch_id, [])
-        )
-        if not has_accessible_editorial_match:
-            continue
+        version_text = " ".join([
+            str(version.get("version_label") or ""),
+            str(version.get("notes") or "")
+        ]).casefold()
         for assessment in assessments_by_version.get(version_id, []):
             category = str(assessment.get("category") or "").strip().casefold().replace(" ", "_")
+            if category not in ("nwbig", "super_rep"):
+                continue
             try:
                 evidence_count = int(assessment.get("evidence_count") or 0)
             except (TypeError, ValueError):
                 evidence_count = 0
             if evidence_count < 1:
+                continue
+            assessment_text = str(assessment.get("assessor_notes") or "").casefold()
+            family_markers = (
+                "family-level", "family recommendation", "family-level recommendation",
+                "family-level association", "recomendação de família", "recomendacao de familia",
+                "associação por família", "associacao por familia",
+                "classificação de família", "classificacao de familia",
+                "avaliação por família", "avaliacao por familia",
+                "sem sufixo específico", "sem sufixo especifico",
+                "não especifica o sufixo", "nao especifica o sufixo",
+                "não especifica claramente o sufixo", "nao especifica claramente o sufixo"
+            )
+            exact_markers = (
+                "exact-reference qc", "exact reference qc",
+                "qc de referência exata", "qc de referencia exata",
+                "qc individual desta referência", "qc individual desta referencia",
+                "referência exata confirmada", "referencia exata confirmada"
+            )
+            combined_text = version_text + " " + assessment_text
+            family_only = any(marker in combined_text for marker in family_markers) and not any(
+                marker in combined_text for marker in exact_markers
+            )
+            if family_only:
+                continue
+            category_observations = observations_by_version_category.get((version_id, category), [])
+            has_category_specific_source = any(
+                obs.get("evidence_source_id") in editorial_source_ids
+                and source_by_id.get(obs.get("evidence_source_id"), {}).get("audit_status") == "accessible"
+                for obs in category_observations
+            )
+            if not has_category_specific_source:
                 continue
             if category == "nwbig":
                 tiers.add("NWBIG")
