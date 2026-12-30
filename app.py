@@ -367,9 +367,34 @@ def reference_intelligence(watch):
                     for _, src in evidence
                     if src.get("author_or_community") or src.get("title") or src.get("source_name")
                 )),
+                "evidence_keys": [source_dedup_key(src) for _, src in evidence],
             })
-    # Prioridade editorial: volume de fontes distintas primeiro.
-    # A nota média é secundária e nunca substitui a frequência de menções.
+    # Consolida versões da mesma fábrica e deduplica URLs em toda a referência.
+    # Isso evita que várias versões internas ou registros repetidos inflem a contagem.
+    consolidated = {}
+    for item in candidates:
+        name = item["factory"]
+        current = consolidated.setdefault(name, {
+            "factory": name, "evidence_keys": set(), "positive": 0,
+            "scores": [], "sources": []
+        })
+        current["evidence_keys"].update(item.get("evidence_keys", []))
+        current["positive"] += item["positive"]
+        if item["score"] is not None:
+            current["scores"].append(item["score"])
+        current["sources"].extend(item["sources"])
+    candidates = []
+    for item in consolidated.values():
+        scores = item.pop("scores")
+        keys = item.pop("evidence_keys")
+        candidates.append({
+            "factory": item["factory"],
+            "score": sum(scores) / len(scores) if scores else None,
+            "positive": item["positive"],
+            "evidence_count": len(keys),
+            "sources": list(dict.fromkeys(item["sources"])),
+        })
+    # Frequência de fontes independentes primeiro; notas são critério secundário.
     candidates.sort(key=lambda item: (
         item["evidence_count"],
         item["positive"],
