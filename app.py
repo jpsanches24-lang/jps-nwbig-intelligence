@@ -456,26 +456,13 @@ def reference_intelligence(watch):
         item["positive"],
         item["score"] if item["score"] is not None else -1
     ), reverse=True)
-    # A classificação precisa ser sustentada por fonte acessível que esteja
-    # vinculada editorialmente à referência E ligada a uma observação da mesma
-    # versão e categoria. Uma fonte editorial genérica da referência não pode
-    # validar uma avaliação de fábrica/versão sem relação demonstrada.
-    # Avaliações explicitamente limitadas à família/variante não são promovidas
-    # ao cartão de referência exata, salvo quando há indicação explícita de QC
-    # da referência exata nos próprios registros da versão/avaliação.
+    # Regra editorial acordada: qualquer avaliação NWBIG/Super Rep registrada
+    # com ao menos uma evidência deve aparecer na respectiva aba. A idade da
+    # anotação, ressalvas de família/variante ou ausência de QC adicional não
+    # apagam a recomendação. A atribuição e a fábrica ficam visíveis no detalhe.
     tiers = set()
-    editorial_source_ids = {
-        link.get("evidence_source_id")
-        for link in links_by_watch.get(watch_id, [])
-        if link.get("link_status") == "editorial_match"
-        and source_by_id.get(link.get("evidence_source_id"), {}).get("audit_status") == "accessible"
-    }
     for version in watch_versions:
         version_id = version.get("id")
-        version_text = " ".join([
-            str(version.get("version_label") or ""),
-            str(version.get("notes") or "")
-        ]).casefold()
         for assessment in assessments_by_version.get(version_id, []):
             category = str(assessment.get("category") or "").strip().casefold().replace(" ", "_")
             if category not in ("nwbig", "super_rep"):
@@ -485,59 +472,6 @@ def reference_intelligence(watch):
             except (TypeError, ValueError):
                 evidence_count = 0
             if evidence_count < 1:
-                continue
-            assessment_text = str(assessment.get("assessor_notes") or "").casefold()
-            family_markers = (
-                "family-level", "family recommendation", "family-level recommendation",
-                "family-level association", "recomendação de família", "recomendacao de familia",
-                "associação por família", "associacao por familia",
-                "classificação de família", "classificacao de familia",
-                "avaliação por família", "avaliacao por familia",
-                "sem sufixo específico", "sem sufixo especifico",
-                "não especifica o sufixo", "nao especifica o sufixo",
-                "não especifica claramente o sufixo", "nao especifica claramente o sufixo",
-                "evidência em nível de família", "evidencia em nivel de familia",
-                "família-level", "family mapping", "family-level mapping",
-                "associação por modelo/diâmetro", "associacao por modelo/diametro",
-                "mapping to exact suffix", "suffix/bracelet correspondence remains family-level",
-                "exact suffix/dial correspondence is family-level",
-                "guide-level family recommendation", "guide-level mapping",
-                "exact reference/batch qc not captured", "no exact-reference qc",
-                "exact dial suffix/batch not individually qc-confirmed",
-                "exact suffix is family-level", "exact suffix/dial correspondence",
-                "exact carbon suffix is a family-level mapping",
-                "exact gold finish/batch qc remains separate",
-                "family-level recommendation", "family-level opinion",
-                "exact reference mapping is family-level", "exact reference variant",
-                "associação por tamanho/movimento", "associacao por tamanho/movimento",
-                "associação por tamanho", "associacao por tamanho",
-                "referência exata não informada", "referencia exata nao informada",
-                "sufixo/bracelete não confirmado", "sufixo/bracelete nao confirmado",
-                "versão específica/sufixo não é mencionado",
-                "versao especifica/sufixo nao e mencionado",
-                "exact reference not stated", "exact suffix not stated",
-                "exact variant mapping remains pending", "variant-level review",
-                "family-level, disputed mapping", "family-level mapping only"
-            )
-            combined_text = version_text + " " + assessment_text
-            # Um QC exato pode confirmar a identidade de uma unidade/fábrica,
-            # mas não transforma uma recomendação de família em tier validado
-            # para o sufixo exato. Qualquer ressalva explícita de família
-            # bloqueia a promoção automática nesta camada.
-            family_only = any(marker in combined_text for marker in family_markers)
-            if family_only:
-                continue
-            # A fonte precisa estar ligada a uma observação da própria versão
-            # avaliada e também ter vínculo editorial acessível com a referência.
-            # O esquema atual não possui categoria NWBIG/Super Rep em
-            # factory_observations; por isso não se exige igualdade com
-            # fo.category (QC/movement/dial etc. são tipos técnicos de observação).
-            version_source_ids = {
-                obs.get("evidence_source_id")
-                for obs in observations_by_version.get(version_id, [])
-            }
-            has_version_specific_source = bool(version_source_ids & editorial_source_ids)
-            if not has_version_specific_source:
                 continue
             if category == "nwbig":
                 tiers.add("NWBIG")
@@ -726,13 +660,8 @@ def render_classified_references(tier, key_prefix):
                     and source_by_id.get(link.get("evidence_source_id"), {}).get("audit_status") == "accessible"
                 }
                 for version in versions_by_watch.get(watch.get("watch_id"), []):
-                    has_accessible_editorial_match = any(
-                        link.get("link_status") == "editorial_match"
-                        and source_by_id.get(link.get("evidence_source_id"), {}).get("audit_status") == "accessible"
-                        for link in links_by_watch.get(watch.get("watch_id"), [])
-                    )
                     version_assessments = []
-                    if tier in ("NWBIG", "Super Rep") and has_accessible_editorial_match:
+                    if tier in ("NWBIG", "Super Rep"):
                         for assessment in assessments_by_version.get(version.get("id"), []):
                             category = str(assessment.get("category") or "").strip().casefold().replace(" ", "_")
                             try:
@@ -747,9 +676,10 @@ def render_classified_references(tier, key_prefix):
                             assessment_rows.append((assessment, factory.get("name") or "Fábrica não informada"))
                     for obs in observations_by_version.get(version.get("id"), []):
                         src = source_by_id.get(obs.get("evidence_source_id"), {})
-                        if (obs.get("evidence_source_id") not in editorial_source_ids
-                                or not (src.get("url") or src.get("title"))
-                                or src.get("audit_status") != "accessible"):
+                        # A recomendação histórica deve conservar o crédito
+                        # da fonte registrada, mesmo quando a auditoria de URL
+                        # ainda não foi concluída ou o vínculo editorial está pendente.
+                        if not (src.get("url") or src.get("title") or src.get("source_name")):
                             continue
                         source_key = source_dedup_key(src)
                         if source_key in evidence_seen_keys:
