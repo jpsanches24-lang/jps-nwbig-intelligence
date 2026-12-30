@@ -584,7 +584,7 @@ else:
                     if "Super Rep" in displayed_tiers:
                         st.info("Super Rep")
                     if "Replica" in displayed_tiers:
-                        st.caption("Replica")
+                        st.caption("Réplica · sem classificação NWBIG/Super Rep")
                     if not any(tier in displayed_tiers for tier in ("NWBIG", "Super Rep", "Replica")):
                         st.caption("Classificação: em avaliação")
                     if best_factory:
@@ -616,8 +616,11 @@ other_section = st.selectbox(
 app_section = main_section if other_section == "Classificações principais" else other_section
 
 def render_classified_references(tier, key_prefix):
-    st.subheader("Referências " + tier)
-    st.caption("Exibição baseada em avaliações editoriais estruturadas e evidências comunitárias vinculadas. Cada menção permanece atribuída à sua fonte; não representa consenso universal.")
+    st.subheader("Referências " + ("Réplica — sem classificação NWBIG/Super Rep" if tier == "Replica" else tier))
+    if tier == "Replica":
+        st.caption("Aba residual do catálogo: referências sem classificação NWBIG ou Super Rep validada. A inclusão aqui não confirma a existência de uma réplica comercial nem identifica uma fábrica.")
+    else:
+        st.caption("Exibição baseada em avaliações editoriais e fontes acessíveis vinculadas editorialmente à referência exata. Cada menção permanece atribuída à sua fonte; não representa consenso universal.")
     brand_choices = ["Todas"] + sorted({str(w.get("brand")) for w in watches if w.get("brand")})
     chosen_brand = st.selectbox("Marca", brand_choices, key=key_prefix + "_brand")
     classified = []
@@ -628,7 +631,7 @@ def render_classified_references(tier, key_prefix):
     classified.sort(key=lambda item: (str(item[0].get("brand") or ""), str(item[0].get("reference") or "")))
     st.metric("Referências exibidas", len(classified))
     if not classified:
-        st.info("Ainda não há referências com classificação " + tier + " e evidência vinculada. Novas menções precisam ser registradas e revisadas antes de aparecer aqui.")
+        st.info("Ainda não há referências nesta categoria.")
     for watch, best_factory in classified:
         with st.container(border=True):
             col_image, col_info = st.columns([1, 2.5])
@@ -644,34 +647,34 @@ def render_classified_references(tier, key_prefix):
                 evidence_seen_keys = set()
                 assessment_rows = []
                 for version in versions_by_watch.get(watch.get("watch_id"), []):
-                    version_assessments = []
-                    for assessment in assessments_by_version.get(version.get("id"), []):
-                        category = str(assessment.get("category") or "").strip().casefold().replace(" ", "_")
-                        try:
-                            evidence_count = int(assessment.get("evidence_count") or 0)
-                        except (TypeError, ValueError):
-                            evidence_count = 0
-                        if category == tier.casefold().replace(" ", "_") and evidence_count > 0:
-                            version_assessments.append(assessment)
-                    legacy_label = str(version.get("version_label") or "").strip().casefold()
-                    is_legacy_match = (
-                        not version_assessments
-                        and (legacy_label.startswith(tier.casefold() + " —")
-                             or legacy_label.startswith(tier.casefold() + " -"))
+                    has_accessible_editorial_match = any(
+                        link.get("link_status") == "editorial_match"
+                        and source_by_id.get(link.get("evidence_source_id"), {}).get("audit_status") == "accessible"
+                        for link in links_by_watch.get(watch.get("watch_id"), [])
                     )
-                    if not version_assessments and not is_legacy_match:
-                        continue
-                    factory = factory_by_id.get(version.get("factory_id"), {})
-                    for assessment in version_assessments:
-                        assessment_rows.append((assessment, factory.get("name") or "Fábrica não informada"))
+                    version_assessments = []
+                    if tier in ("NWBIG", "Super Rep") and has_accessible_editorial_match:
+                        for assessment in assessments_by_version.get(version.get("id"), []):
+                            category = str(assessment.get("category") or "").strip().casefold().replace(" ", "_")
+                            try:
+                                evidence_count = int(assessment.get("evidence_count") or 0)
+                            except (TypeError, ValueError):
+                                evidence_count = 0
+                            if category == tier.casefold().replace(" ", "_") and evidence_count > 0:
+                                version_assessments.append(assessment)
+                    if version_assessments:
+                        factory = factory_by_id.get(version.get("factory_id"), {})
+                        for assessment in version_assessments:
+                            assessment_rows.append((assessment, factory.get("name") or "Fábrica não informada"))
                     for obs in observations_by_version.get(version.get("id"), []):
                         src = source_by_id.get(obs.get("evidence_source_id"), {})
-                        if not (src.get("url") or src.get("title")) or src.get("audit_status") in ("inaccessible", "mismatch"):
+                        if not (src.get("url") or src.get("title")) or src.get("audit_status") != "accessible":
                             continue
                         source_key = source_dedup_key(src)
                         if source_key in evidence_seen_keys:
                             continue
                         evidence_seen_keys.add(source_key)
+                        factory = factory_by_id.get(version.get("factory_id"), {})
                         evidence_rows.append((obs, src, factory.get("name") or "Fábrica não informada"))
                 for assessment, factory_name in assessment_rows:
                     details = []
@@ -692,14 +695,14 @@ def render_classified_references(tier, key_prefix):
                     if src.get("url"):
                         st.markdown(f"  [Abrir fonte]({src['url']})")
                     displayed_sources.add(source_dedup_key(src))
-                # Parte das avaliações é sustentada por watch_evidence_links,
-                # sem cópia redundante em factory_observations.
+                # Exibir apenas fontes acessíveis e editorialmente vinculadas à referência.
                 for link in links_by_watch.get(watch.get("watch_id"), []):
                     src = source_by_id.get(link.get("evidence_source_id"), {})
                     source_key = source_dedup_key(src)
-                    if source_key in displayed_sources or not (src.get("url") or src.get("title")):
-                        continue
-                    if src.get("audit_status") in ("inaccessible", "mismatch"):
+                    if (link.get("link_status") != "editorial_match"
+                            or src.get("audit_status") != "accessible"
+                            or source_key in displayed_sources
+                            or not (src.get("url") or src.get("title"))):
                         continue
                     source_name = src.get("author_or_community") or src.get("title") or "Fonte vinculada"
                     date_text = str(src.get("published_at") or src.get("captured_at") or "Data não informada")[:10]
@@ -709,7 +712,7 @@ def render_classified_references(tier, key_prefix):
                         st.markdown(f"  [Abrir fonte]({src['url']})")
                     displayed_sources.add(source_key)
                 if not assessment_rows and not evidence_rows and not displayed_sources:
-                    st.caption("Avaliação registrada; detalhes das fontes ainda precisam ser revisados.")
+                    st.caption("Sem fonte acessível e editorialmente confirmada para exibir.")
 
 if app_section == "🏆 NWBIG":
     render_classified_references("NWBIG", "nwbig_tab")
