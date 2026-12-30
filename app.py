@@ -509,13 +509,17 @@ def reference_intelligence(watch):
             )
             if family_only:
                 continue
-            category_observations = observations_by_version_category.get((version_id, category), [])
-            has_category_specific_source = any(
-                obs.get("evidence_source_id") in editorial_source_ids
-                and source_by_id.get(obs.get("evidence_source_id"), {}).get("audit_status") == "accessible"
-                for obs in category_observations
-            )
-            if not has_category_specific_source:
+            # A fonte precisa estar ligada a uma observação da própria versão
+            # avaliada e também ter vínculo editorial acessível com a referência.
+            # O esquema atual não possui categoria NWBIG/Super Rep em
+            # factory_observations; por isso não se exige igualdade com
+            # fo.category (QC/movement/dial etc. são tipos técnicos de observação).
+            version_source_ids = {
+                obs.get("evidence_source_id")
+                for obs in observations_by_version.get(version_id, [])
+            }
+            has_version_specific_source = bool(version_source_ids & editorial_source_ids)
+            if not has_version_specific_source:
                 continue
             if category == "nwbig":
                 tiers.add("NWBIG")
