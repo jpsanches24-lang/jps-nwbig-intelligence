@@ -710,7 +710,7 @@ def render_classified_references(tier, key_prefix):
                     if assessment.get("score") is not None:
                         details.append(f"nota {float(assessment['score']):.1f}/10")
                     suffix = " · " + " · ".join(details) if details else ""
-                    st.markdown(f"- **Avaliação editorial — {factory_name}** · {version_label}{suffix}")
+                    st.markdown(f"- **Anotação {tier} — {factory_name}** · {version_label}{suffix}")
                     if assessment.get("assessor_notes"):
                         st.caption(assessment.get("assessor_notes"))
                 displayed_sources = set()
