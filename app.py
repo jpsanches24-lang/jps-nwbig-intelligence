@@ -510,16 +510,12 @@ def reference_intelligence(watch):
                 "family-level recommendation", "family-level opinion",
                 "exact reference mapping is family-level", "exact reference variant"
             )
-            exact_markers = (
-                "exact-reference qc", "exact reference qc",
-                "qc de referência exata", "qc de referencia exata",
-                "qc individual desta referência", "qc individual desta referencia",
-                "referência exata confirmada", "referencia exata confirmada"
-            )
             combined_text = version_text + " " + assessment_text
-            family_only = any(marker in combined_text for marker in family_markers) and not any(
-                marker in combined_text for marker in exact_markers
-            )
+            # Um QC exato pode confirmar a identidade de uma unidade/fábrica,
+            # mas não transforma uma recomendação de família em tier validado
+            # para o sufixo exato. Qualquer ressalva explícita de família
+            # bloqueia a promoção automática nesta camada.
+            family_only = any(marker in combined_text for marker in family_markers)
             if family_only:
                 continue
             # A fonte precisa estar ligada a uma observação da própria versão
