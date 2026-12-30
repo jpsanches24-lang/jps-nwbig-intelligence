@@ -310,13 +310,25 @@ for observation in observations:
     observations_by_version_category[(observation.get("factory_model_version_id"), observation.get("category"))].append(observation)
 
 def category_evidence_gate(version_id, category):
-    # Índice por versão/categoria evita varrer todas as observações repetidamente.
+    # Uma publicação conta uma vez, mesmo quando possui observações repetidas
+    # ou vários registros internos. Fontes inacessíveis/incompatíveis não sustentam
+    # a elegibilidade comparativa até que sejam revalidadas.
     relevant = observations_by_version_category.get((version_id, category), [])
-    linked_sources = [source_by_id.get(obs.get("evidence_source_id"), {}) for obs in relevant]
-    origins = {source_origin(src) for src in linked_sources if source_origin(src)}
-    firsthand = any(obs.get("evidence_level") in ("firsthand", "documented_test") for obs in relevant)
-    has_source = any(src.get("url") or src.get("title") or src.get("source_name") for src in linked_sources)
-    return len(relevant) >= 1 and has_source, len(relevant), len(origins), firsthand
+    valid_sources = {}
+    firsthand = False
+    for obs in relevant:
+        src = source_by_id.get(obs.get("evidence_source_id"), {})
+        if src.get("audit_status") in ("inaccessible", "mismatch"):
+            continue
+        if not (src.get("url") or src.get("title") or src.get("source_name")):
+            continue
+        key = source_dedup_key(src)
+        valid_sources.setdefault(key, src)
+        if obs.get("evidence_level") in ("firsthand", "documented_test"):
+            firsthand = True
+    origins = {source_origin(src) for src in valid_sources.values() if source_origin(src)}
+    count = len(valid_sources)
+    return count >= 1, count, len(origins), firsthand
 
 
 def is_family_level_only(version):
