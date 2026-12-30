@@ -444,12 +444,20 @@ def reference_intelligence(watch):
         item["positive"],
         item["score"] if item["score"] is not None else -1
     ), reverse=True)
-    # As avaliações editoriais persistidas são a fonte principal da classificação.
-    # Não exigir que o version_label repita o tier nem que a evidência esteja duplicada
-    # em factory_observations: avaliações válidas já estão ligadas à versão e à referência.
+    # NWBIG e Super Rep só entram no catálogo principal quando há pelo menos
+    # uma fonte acessível vinculada editorialmente à referência exata.
+    # Um contador antigo em factory_assessments ou um rótulo em version_label,
+    # isoladamente, não comprova classificação comunitária.
     tiers = set()
     for version in watch_versions:
         version_id = version.get("id")
+        has_accessible_editorial_match = any(
+            link.get("link_status") == "editorial_match"
+            and source_by_id.get(link.get("evidence_source_id"), {}).get("audit_status") == "accessible"
+            for link in links_by_watch.get(watch_id, [])
+        )
+        if not has_accessible_editorial_match:
+            continue
         for assessment in assessments_by_version.get(version_id, []):
             category = str(assessment.get("category") or "").strip().casefold().replace(" ", "_")
             try:
@@ -462,16 +470,12 @@ def reference_intelligence(watch):
                 tiers.add("NWBIG")
             elif category == "super_rep":
                 tiers.add("Super Rep")
-            elif category == "replica":
-                tiers.add("Replica")
-        label = str(version.get("version_label") or "").strip().casefold()
-        if label.startswith("replica —") or label.startswith("replica -"):
-            tiers.add("Replica")
-    # Uma mesma referência pode ter versões de fábricas distintas e receber
-    # classificações diferentes em guias diferentes. Não ocultar nenhuma:
-    # a aba de cada categoria deve mostrar a referência com sua evidência própria.
+    # Regra editorial do catálogo: referências sem classificação NWBIG/Super Rep
+    # ficam na aba Réplica como categoria residual, sem afirmar fábrica confirmada.
+    if not tiers:
+        tiers.add("Replica")
     tier_order = [tier for tier in ("NWBIG", "Super Rep", "Replica") if tier in tiers]
-    classification = " · ".join(tier_order) if tier_order else "Não classificado"
+    classification = " · ".join(tier_order)
     return classification, (candidates[0] if candidates else None)
 
 # Calcula a inteligência de cada referência uma única vez por execução do app.
