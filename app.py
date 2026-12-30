@@ -651,14 +651,11 @@ def render_classified_references(tier, key_prefix):
                 st.markdown(f"**{watch.get('brand') or ''} · {watch.get('model') or ''}**")
                 st.markdown(f"**Referência {watch.get('reference') or 'não informada'}**")
                 evidence_rows = []
+                # Deduplicar a fonte dentro de cada fábrica/versão, nunca entre
+                # fábricas diferentes: a mesma publicação pode recomendar mais
+                # de uma fábrica e precisa manter os dois créditos.
                 evidence_seen_keys = set()
                 assessment_rows = []
-                editorial_source_ids = {
-                    link.get("evidence_source_id")
-                    for link in links_by_watch.get(watch.get("watch_id"), [])
-                    if link.get("link_status") == "editorial_match"
-                    and source_by_id.get(link.get("evidence_source_id"), {}).get("audit_status") == "accessible"
-                }
                 for version in versions_by_watch.get(watch.get("watch_id"), []):
                     version_assessments = []
                     if tier in ("NWBIG", "Super Rep"):
@@ -673,7 +670,11 @@ def render_classified_references(tier, key_prefix):
                     if version_assessments:
                         factory = factory_by_id.get(version.get("factory_id"), {})
                         for assessment in version_assessments:
-                            assessment_rows.append((assessment, factory.get("name") or "Fábrica não informada"))
+                            assessment_rows.append((
+                                assessment,
+                                factory.get("name") or "Fábrica não informada",
+                                version.get("version_label") or "Versão não especificada"
+                            ))
                     for obs in observations_by_version.get(version.get("id"), []):
                         src = source_by_id.get(obs.get("evidence_source_id"), {})
                         # Mostrar apenas fontes realmente associadas à versão
@@ -681,28 +682,31 @@ def render_classified_references(tier, key_prefix):
                         # Super Rep links genéricos de catálogo do relógio.
                         if not (src.get("url") or src.get("title")):
                             continue
-                        source_key = source_dedup_key(src)
+                        source_key = (version.get("factory_id"), source_dedup_key(src))
                         if source_key in evidence_seen_keys:
                             continue
                         evidence_seen_keys.add(source_key)
                         factory = factory_by_id.get(version.get("factory_id"), {})
-                        evidence_rows.append((obs, src, factory.get("name") or "Fábrica não informada"))
-                for assessment, factory_name in assessment_rows:
+                        evidence_rows.append((
+                            obs, src, factory.get("name") or "Fábrica não informada",
+                            version.get("version_label") or "Versão não especificada"
+                        ))
+                for assessment, factory_name, version_label in assessment_rows:
                     details = []
                     if assessment.get("confidence") is not None:
                         details.append(f"confiança {float(assessment['confidence']):.2f}")
                     if assessment.get("score") is not None:
                         details.append(f"nota {float(assessment['score']):.1f}/10")
                     suffix = " · " + " · ".join(details) if details else ""
-                    st.markdown(f"- **Avaliação editorial — {factory_name}**{suffix}")
+                    st.markdown(f"- **Avaliação editorial — {factory_name}** · {version_label}{suffix}")
                     if assessment.get("assessor_notes"):
                         st.caption(assessment.get("assessor_notes"))
                 displayed_sources = set()
-                for obs, src, factory_name in evidence_rows:
+                for obs, src, factory_name, version_label in evidence_rows:
                     source_name = src.get("author_or_community") or src.get("title") or "Fonte comunitária"
                     date_text = str(src.get("published_at") or src.get("captured_at") or "Data não informada")[:10]
                     claim = obs.get("claim") or obs.get("observation") or "Avaliação registrada sem descrição textual."
-                    st.markdown(f"- **{factory_name}** · {source_name} · {date_text}  \n  {claim}")
+                    st.markdown(f"- **{factory_name}** · {version_label} · {source_name} · {date_text}  \n  {claim}")
                     if src.get("url"):
                         st.markdown(f"  [Abrir fonte]({src['url']})")
                     displayed_sources.add(source_dedup_key(src))
