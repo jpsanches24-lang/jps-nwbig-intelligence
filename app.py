@@ -650,6 +650,18 @@ def render_classified_references(tier, key_prefix):
             with col_info:
                 st.markdown(f"**{watch.get('brand') or ''} · {watch.get('model') or ''}**")
                 st.markdown(f"**Referência {watch.get('reference') or 'não informada'}**")
+                all_classifications, _ = reference_intelligence_by_watch.get(
+                    watch.get("watch_id"), ("Não classificado", None)
+                )
+                other_tiers = [
+                    label for label in ("NWBIG", "Super Rep")
+                    if label != tier and label in all_classifications.split(" · ")
+                ]
+                if other_tiers:
+                    st.caption(
+                        "Também possui anotação em: " + " · ".join(other_tiers)
+                        + ". As recomendações e fábricas são apresentadas separadamente por fonte."
+                    )
                 evidence_rows = []
                 # Deduplicar a fonte dentro de cada fábrica/versão, nunca entre
                 # fábricas diferentes: a mesma publicação pode recomendar mais
