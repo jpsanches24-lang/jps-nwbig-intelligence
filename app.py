@@ -347,7 +347,10 @@ def reference_intelligence(watch):
         classification_text.append(str(version.get("version_label") or ""))
         # Registros históricos/inativos continuam alimentando a classificação e a trilha de evidências,
         # mas não podem aparecer como melhor fábrica atualmente recomendada.
-        if (evidence and factory.get("name")
+        factory_name = str(factory.get("name") or "").strip()
+        # Placeholders editoriais não podem ser apresentados como fábricas.
+        if (evidence and factory_name
+                and factory_name.casefold() not in ("não identificada", "nao identificada", "unknown", "unidentified")
                 and version.get("status") not in ("discontinued", "inactive")
                 and factory.get("status") not in ("discontinued", "inactive")):
             scores = [float(a.get("score")) for a in assessments_by_version.get(version.get("id"), [])
@@ -365,11 +368,12 @@ def reference_intelligence(watch):
                     if src.get("author_or_community") or src.get("title") or src.get("source_name")
                 )),
             })
+    # Prioridade editorial: volume de fontes distintas primeiro.
+    # A nota média é secundária e nunca substitui a frequência de menções.
     candidates.sort(key=lambda item: (
-        item["score"] is not None,
-        item["score"] if item["score"] is not None else 0,
         item["evidence_count"],
-        item["positive"]
+        item["positive"],
+        item["score"] if item["score"] is not None else -1
     ), reverse=True)
     # As avaliações editoriais persistidas são a fonte principal da classificação.
     # Não exigir que o version_label repita o tier nem que a evidência esteja duplicada
