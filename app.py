@@ -685,7 +685,8 @@ def render_classified_references(tier, key_prefix):
                             assessment_rows.append((
                                 assessment,
                                 factory.get("name") or "Fábrica não informada",
-                                version.get("version_label") or "Versão não especificada"
+                                version.get("version_label") or "Versão não especificada",
+                                version.get("id")
                             ))
                     for obs in observations_by_version.get(version.get("id"), []):
                         src = source_by_id.get(obs.get("evidence_source_id"), {})
@@ -703,7 +704,7 @@ def render_classified_references(tier, key_prefix):
                             obs, src, factory.get("name") or "Fábrica não informada",
                             version.get("version_label") or "Versão não especificada"
                         ))
-                for assessment, factory_name, version_label in assessment_rows:
+                for assessment, factory_name, version_label, version_id in assessment_rows:
                     details = []
                     if assessment.get("confidence") is not None:
                         details.append(f"confiança {float(assessment['confidence']):.2f}")
@@ -713,6 +714,16 @@ def render_classified_references(tier, key_prefix):
                     st.markdown(f"- **Anotação {tier} — {factory_name}** · {version_label}{suffix}")
                     if assessment.get("assessor_notes"):
                         st.caption(assessment.get("assessor_notes"))
+                    linked_source_available = any(
+                        (source_by_id.get(obs.get("evidence_source_id"), {}).get("url")
+                         or source_by_id.get(obs.get("evidence_source_id"), {}).get("title"))
+                        for obs in observations_by_version.get(version_id, [])
+                    )
+                    if not linked_source_available:
+                        st.caption(
+                            "Crédito da recomendação preservado na nota editorial acima; "
+                            "o link individual da publicação ainda não está associado a esta versão."
+                        )
                 displayed_sources = set()
                 for obs, src, factory_name, version_label in evidence_rows:
                     source_name = src.get("author_or_community") or src.get("title") or "Fonte comunitária"
