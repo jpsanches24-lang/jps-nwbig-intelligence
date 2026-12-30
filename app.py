@@ -495,7 +495,12 @@ def reference_intelligence(watch):
                 "avaliação por família", "avaliacao por familia",
                 "sem sufixo específico", "sem sufixo especifico",
                 "não especifica o sufixo", "nao especifica o sufixo",
-                "não especifica claramente o sufixo", "nao especifica claramente o sufixo"
+                "não especifica claramente o sufixo", "nao especifica claramente o sufixo",
+                "evidência em nível de família", "evidencia em nivel de familia",
+                "família-level", "family mapping", "family-level mapping",
+                "associação por modelo/diâmetro", "associacao por modelo/diametro",
+                "mapping to exact suffix", "suffix/bracelet correspondence remains family-level",
+                "exact suffix/dial correspondence is family-level"
             )
             exact_markers = (
                 "exact-reference qc", "exact reference qc",
