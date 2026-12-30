@@ -500,7 +500,15 @@ def reference_intelligence(watch):
                 "família-level", "family mapping", "family-level mapping",
                 "associação por modelo/diâmetro", "associacao por modelo/diametro",
                 "mapping to exact suffix", "suffix/bracelet correspondence remains family-level",
-                "exact suffix/dial correspondence is family-level"
+                "exact suffix/dial correspondence is family-level",
+                "guide-level family recommendation", "guide-level mapping",
+                "exact reference/batch qc not captured", "no exact-reference qc",
+                "exact dial suffix/batch not individually qc-confirmed",
+                "exact suffix is family-level", "exact suffix/dial correspondence",
+                "exact carbon suffix is a family-level mapping",
+                "exact gold finish/batch qc remains separate",
+                "family-level recommendation", "family-level opinion",
+                "exact reference mapping is family-level", "exact reference variant"
             )
             exact_markers = (
                 "exact-reference qc", "exact reference qc",
