@@ -366,15 +366,27 @@ def reference_intelligence(watch):
     for version in watch_versions:
         factory = factory_by_id.get(version.get("factory_id"), {})
         version_obs = observations_by_version.get(version.get("id"), [])
+        # Uma observação só pode sustentar a fábrica desta referência quando
+        # a fonte foi auditada como acessível e vinculada editorialmente ao
+        # relógio exato. Fontes pendentes ou apenas associadas à versão/família
+        # não contam como menções verificadas no ranking.
+        editorial_source_ids = {
+            link.get("evidence_source_id")
+            for link in links_by_watch.get(watch_id, [])
+            if link.get("link_status") == "editorial_match"
+            and source_by_id.get(link.get("evidence_source_id"), {}).get("audit_status") == "accessible"
+        }
         evidence = []
         evidence_seen = set()
         positive_count = 0
         positive_evidence_keys = set()
         for obs in version_obs:
             src = source_by_id.get(obs.get("evidence_source_id"), {})
-            if not (src.get("url") or src.get("title") or src.get("source_name")):
+            if obs.get("evidence_source_id") not in editorial_source_ids:
                 continue
-            if src.get("audit_status") in ("inaccessible", "mismatch"):
+            if src.get("audit_status") != "accessible":
+                continue
+            if not (src.get("url") or src.get("title") or src.get("source_name")):
                 continue
             source_key = source_dedup_key(src)
             if source_key in evidence_seen:
