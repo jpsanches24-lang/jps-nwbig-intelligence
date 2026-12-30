@@ -676,10 +676,10 @@ def render_classified_references(tier, key_prefix):
                             assessment_rows.append((assessment, factory.get("name") or "Fábrica não informada"))
                     for obs in observations_by_version.get(version.get("id"), []):
                         src = source_by_id.get(obs.get("evidence_source_id"), {})
-                        # A recomendação histórica deve conservar o crédito
-                        # da fonte registrada, mesmo quando a auditoria de URL
-                        # ainda não foi concluída ou o vínculo editorial está pendente.
-                        if not (src.get("url") or src.get("title") or src.get("source_name")):
+                        # Mostrar apenas fontes realmente associadas à versão
+                        # desta fábrica. Evita atribuir à recomendação NWBIG/
+                        # Super Rep links genéricos de catálogo do relógio.
+                        if not (src.get("url") or src.get("title")):
                             continue
                         source_key = source_dedup_key(src)
                         if source_key in evidence_seen_keys:
@@ -706,24 +706,10 @@ def render_classified_references(tier, key_prefix):
                     if src.get("url"):
                         st.markdown(f"  [Abrir fonte]({src['url']})")
                     displayed_sources.add(source_dedup_key(src))
-                # Preservar o crédito das fontes ligadas à referência, inclusive
-                # menções históricas ou pendentes de auditoria. O status aparece
-                # como contexto, não como filtro para apagar recomendação registrada.
-                for link in links_by_watch.get(watch.get("watch_id"), []):
-                    src = source_by_id.get(link.get("evidence_source_id"), {})
-                    source_key = source_dedup_key(src)
-                    if (source_key in displayed_sources
-                            or not (src.get("url") or src.get("title") or src.get("source_name"))):
-                        continue
-                    source_name = src.get("author_or_community") or src.get("title") or src.get("source_name") or "Fonte vinculada"
-                    date_text = str(src.get("published_at") or src.get("captured_at") or "Data não informada")[:10]
-                    link_status = link.get("link_status") or "vínculo não especificado"
-                    audit_status = src.get("audit_status") or "auditoria pendente"
-                    note = link.get("relevance_note") or "Fonte registrada para esta referência."
-                    st.markdown(f"- **Fonte creditada** · {source_name} · {date_text} · vínculo: {link_status} · auditoria: {audit_status}  \\n  {note}")
-                    if src.get("url"):
-                        st.markdown(f"  [Abrir fonte]({src['url']})")
-                    displayed_sources.add(source_key)
+                # Quando não há observação ligada à versão, a anotação
+                # editorial permanece visível em assessor_notes acima; não
+                # acrescentamos fontes genéricas da referência como se fossem
+                # a origem daquela recomendação.
                 if not assessment_rows and not evidence_rows and not displayed_sources:
                     st.caption("Sem fonte acessível e editorialmente confirmada para exibir.")
 
