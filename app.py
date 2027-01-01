@@ -2851,6 +2851,28 @@ if selected_brand:
                 q6.metric("Relatos únicos / não verificados", len(low_strength_observations))
                 st.caption("Ausência de observações não prova que uma versão seja incorreta. Relatos únicos e não verificados permanecem visíveis, mas não devem ser tratados como testes repetidos ou validação técnica.")
 
+                if versions_without_any_detail:
+                    coverage_gap_rows = []
+                    for gap_version in versions_without_any_detail:
+                        gap_watch = watch_by_id.get(gap_version.get("watch_id"), {})
+                        gap_factory = factory_by_id.get(gap_version.get("factory_id"), {})
+                        coverage_gap_rows.append({
+                            "Marca": gap_watch.get("brand") or "",
+                            "Modelo": gap_watch.get("model") or "",
+                            "Referência exata": gap_watch.get("reference") or "",
+                            "Fábrica cadastrada": gap_factory.get("name") or "Não identificada",
+                            "Identidade da fábrica": gap_factory.get("identity_confidence") or "Não informada",
+                            "Versão": gap_version.get("version_label") or "Sem rótulo",
+                            "Status da versão": gap_version.get("status") or "Não informado",
+                            "Primeira observação": gap_version.get("first_seen_at") or "",
+                            "Última observação": gap_version.get("last_seen_at") or "",
+                            "Notas": gap_version.get("notes") or "",
+                            "ID": gap_version.get("id") or ""
+                        })
+                    with st.expander("Ver versões sem observações nem avaliações (lista completa)", expanded=False):
+                        st.caption("Lista de cobertura documental. Não representa uma conclusão de que a fábrica ou a versão não exista; apenas indica que ainda não há observações técnicas ou avaliações associadas no banco.")
+                        st.dataframe(coverage_gap_rows, use_container_width=True, hide_index=True)
+
                 if duplicate_version_groups:
                     duplicate_rows = []
                     for group in duplicate_version_groups:
