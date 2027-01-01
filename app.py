@@ -152,6 +152,7 @@ def fetch_all_tables():
     # atualização do Streamlit sem alterar o conteúdo nem a estrutura do banco.
     specs = {
         "watches": ("catalog_overview", "brand.asc,model.asc", 1000),
+        "watch_images": ("watch_images", "display_order.asc,created_at.asc", 1000),
         "factories": ("factories", "name.asc", 1000),
         "aliases": ("factory_aliases", "alias.asc", 1000),
         "versions": ("factory_model_versions", "created_at.desc", 1000),
@@ -206,6 +207,7 @@ def fetch_all_tables():
 
 _data, _errors = fetch_all_tables()
 watches = _data["watches"]
+watch_images = _data["watch_images"]
 factories = _data["factories"]
 aliases = _data["aliases"]
 versions = _data["versions"]
@@ -221,6 +223,7 @@ monitoring_runs = _data["monitoring_runs"]
 monitoring_discoveries = _data["monitoring_discoveries"]
 
 catalog_error = _errors["watches"]
+watch_images_error = _errors["watch_images"]
 factories_error = _errors["factories"]
 aliases_error = _errors["aliases"]
 versions_error = _errors["versions"]
@@ -244,6 +247,11 @@ factory_by_id = {f.get("id"): f for f in factories}
 version_by_id = {v.get("id"): v for v in versions}
 source_by_id = {s.get("id"): s for s in sources}
 observation_by_id = {o.get("id"): o for o in observations}
+images_by_watch = defaultdict(list)
+for image_row in watch_images:
+    if image_row.get("image_url"):
+        images_by_watch[image_row.get("watch_id")].append(image_row)
+
 links_by_watch = defaultdict(list)
 links_by_source = defaultdict(list)
 for link in watch_evidence_links:
@@ -609,6 +617,22 @@ else:
                     st.caption("Indicador de volume documental, não garantia de qualidade nem consenso.")
                 else:
                     st.caption("Ainda não há base verificada suficiente para destacar uma fábrica.")
+            detail_images = images_by_watch.get(selected_reference, [])
+            if detail_images:
+                st.markdown("### Galeria de imagens")
+                st.caption(f"{len(detail_images)} imagem(ns) cadastrada(s). A imagem principal é identificada quando houver essa marcação no cadastro.")
+                gallery_cols = st.columns(min(3, len(detail_images)))
+                for image_index, image_row in enumerate(detail_images):
+                    with gallery_cols[image_index % len(gallery_cols)]:
+                        st.image(image_row["image_url"], use_container_width=True)
+                        if image_row.get("is_primary"):
+                            st.caption("Imagem principal")
+                        if image_row.get("source_url"):
+                            st.markdown(f"[Origem da imagem]({image_row['source_url']})")
+            elif watch_images_error:
+                st.warning(f"Não foi possível carregar a galeria: {watch_images_error}")
+            else:
+                st.caption("Ainda não há imagens adicionais cadastradas para esta referência.")
             st.markdown("### Especificações")
             spec_rows = [
                 ("Coleção", detail_watch.get("collection")),
