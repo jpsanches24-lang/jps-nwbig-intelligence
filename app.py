@@ -2486,6 +2486,60 @@ if selected_brand:
                 else:
                     st.info("Nenhuma alteração editorial foi registrada desde a ativação do histórico. O estado atual do catálogo foi preservado.")
 
+            st.markdown("### Central de revisão editorial")
+            st.caption("Fila de triagem das descobertas automáticas. Cada item deve ser conferido na fonte original e na referência exata antes de qualquer decisão. Esta interface é de consulta; não aprova nem altera classificações.")
+            review_status_options = ["Todos os estados", "linked_needs_review", "no_exact_reference_match", "duplicate", "invalid_entry", "error"]
+            selected_review_status = st.selectbox(
+                "Filtrar fila por estado",
+                review_status_options,
+                key="editorial_review_status_filter"
+            )
+            review_brand_options = ["Todas as marcas"] + sorted({
+                watch_by_id.get(item.get("watch_id"), {}).get("brand") or "Referência não localizada"
+                for item in monitoring_discoveries
+            })
+            selected_review_brand = st.selectbox(
+                "Filtrar fila por marca",
+                review_brand_options,
+                key="editorial_review_brand_filter"
+            )
+            review_queue_rows = []
+            for item in monitoring_discoveries:
+                status_key = item.get("discovery_status") or "sem_status"
+                watch = watch_by_id.get(item.get("watch_id"), {})
+                source = source_by_id.get(item.get("evidence_source_id"), {})
+                target = next((candidate for candidate in monitoring_targets if candidate.get("id") == item.get("target_id")), {})
+                brand_label = watch.get("brand") or "Referência não localizada"
+                if selected_review_status != "Todos os estados" and status_key != selected_review_status:
+                    continue
+                if selected_review_brand != "Todas as marcas" and brand_label != selected_review_brand:
+                    continue
+                review_queue_rows.append({
+                    "Detecção": item.get("created_at") or "",
+                    "Publicação": item.get("published_at") or source.get("published_at") or "",
+                    "Estado": discovery_status_labels.get(status_key, status_key),
+                    "Marca": brand_label,
+                    "Modelo": watch.get("model") or "",
+                    "Referência exata": watch.get("reference") or "Não vinculada",
+                    "Título encontrado": item.get("title") or source.get("title") or "Sem título",
+                    "Comunidade/autoria": source.get("author_or_community") or "",
+                    "Feed": target.get("feed_label") or "",
+                    "Auditoria da fonte": source.get("audit_status") or "not_checked",
+                    "URL original": item.get("discovered_url") or source.get("url") or "",
+                    "Detalhe da descoberta": item.get("detail") or "",
+                })
+            review_queue_rows.sort(key=lambda row: row["Detecção"], reverse=True)
+            review_queue_metric = st.columns(3)
+            review_queue_metric[0].metric("Itens na fila filtrada", len(review_queue_rows))
+            review_queue_metric[1].metric("Com referência vinculada", sum(1 for row in review_queue_rows if row["Referência exata"] != "Não vinculada"))
+            review_queue_metric[2].metric("Sem vínculo exato", sum(1 for row in review_queue_rows if row["Referência exata"] == "Não vinculada"))
+            if review_queue_rows:
+                st.dataframe(review_queue_rows[:200], use_container_width=True, hide_index=True)
+                st.caption("Exibindo até 200 itens mais recentes após os filtros. A fila considera as até 1.000 descobertas recentes carregadas pelo aplicativo.")
+            else:
+                st.info("Nenhuma descoberta corresponde aos filtros selecionados.")
+            st.warning("Ações de aprovar, rejeitar ou alterar classificação não estão habilitadas nesta fila. A conexão atual do aplicativo usa leitura pública; habilitar gravação sem autenticação editorial seria inseguro.")
+
             st.markdown("### Descobertas recentes")
             discovery_rows = []
             for item in monitoring_discoveries[:100]:
