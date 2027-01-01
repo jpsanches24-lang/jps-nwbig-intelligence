@@ -665,6 +665,45 @@ else:
             render_spec_group("Histórico de produção", production_specs)
             st.markdown("### Fábricas, versões e evidências")
             detail_versions = versions_by_watch.get(selected_reference, [])
+            if detail_versions:
+                st.markdown("### Comparativo documental de fábricas e versões")
+                st.caption("Comparação restrita a esta referência exata. Cada linha representa uma versão cadastrada; gerações e variantes não são fundidas. Os indicadores medem documentação disponível, não desempenho comprovado.")
+                comparison_rows = []
+                for comparison_version in detail_versions:
+                    comparison_factory = factory_by_id.get(comparison_version.get("factory_id"), {})
+                    comparison_obs = observations_by_version.get(comparison_version.get("id"), [])
+                    comparison_sources = set()
+                    for comparison_obs_item in comparison_obs:
+                        comparison_source = source_by_id.get(comparison_obs_item.get("evidence_source_id"), {})
+                        if comparison_source.get("url") or comparison_source.get("title") or comparison_source.get("source_name"):
+                            comparison_sources.add(source_dedup_key(comparison_source))
+                    positive_n = sum(1 for item in comparison_obs if str(item.get("sentiment") or "").casefold() == "positive")
+                    negative_n = sum(1 for item in comparison_obs if str(item.get("sentiment") or "").casefold() == "negative")
+                    neutral_n = sum(1 for item in comparison_obs if str(item.get("sentiment") or "").casefold() == "neutral")
+                    mixed_n = sum(1 for item in comparison_obs if str(item.get("sentiment") or "").casefold() == "mixed")
+                    comparison_assessments = assessments_by_version.get(comparison_version.get("id"), [])
+                    assessment_labels = []
+                    for comparison_assessment in comparison_assessments:
+                        category_label = comparison_assessment.get("category") or "Categoria não informada"
+                        score_value = comparison_assessment.get("score")
+                        assessment_labels.append(
+                            f"{category_label}: {float(score_value):.1f}/10" if score_value is not None else str(category_label)
+                        )
+                    comparison_rows.append({
+                        "Fábrica reportada": comparison_factory.get("name") or "Não informada",
+                        "Versão exata cadastrada": comparison_version.get("version_label") or "Não especificada",
+                        "Status": comparison_version.get("status") or "Não informado",
+                        "Identidade": comparison_factory.get("identity_confidence") or "Não informada",
+                        "Fontes distintas": len(comparison_sources),
+                        "Observações": len(comparison_obs),
+                        "Positivas": positive_n,
+                        "Negativas": negative_n,
+                        "Neutras": neutral_n,
+                        "Mistas": mixed_n,
+                        "Avaliações registradas": " · ".join(assessment_labels) if assessment_labels else "Nenhuma"
+                    })
+                st.dataframe(comparison_rows, use_container_width=True, hide_index=True)
+                st.caption("Não há ranking automático. Uma contagem maior de fontes ou observações não significa que a fábrica seja melhor. Confira as evidências individuais abaixo.")
             if not detail_versions:
                 st.info("Nenhuma associação de fábrica/versão cadastrada para esta referência.")
             for version in detail_versions:
