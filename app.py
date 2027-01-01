@@ -841,6 +841,78 @@ else:
                 st.caption("Componentes com ao menos um registro: " + " · ".join(sorted(covered_components)))
             st.caption(f"Fontes relacionadas diretamente à referência: {direct_source_count} · vínculos contextuais separados das observações atribuídas a versões/fábricas.")
 
+            st.markdown("### Auditoria das fontes desta referência")
+            st.caption("A auditoria resume apenas metadados e relações editoriais já cadastrados. Relações não confirmadas não são tratadas como duplicidade ou independência.")
+            detail_source_ids_all = set(detail_source_ids)
+            detail_source_ids_all.update(
+                link.get("evidence_source_id")
+                for link in links_by_watch.get(selected_reference, [])
+                if link.get("evidence_source_id")
+            )
+            detail_sources = [
+                source_by_id[source_id] for source_id in detail_source_ids_all
+                if source_id in source_by_id
+            ]
+            audit_counts = {
+                "accessible": sum(1 for src in detail_sources if src.get("audit_status") == "accessible"),
+                "not_checked": sum(1 for src in detail_sources if src.get("audit_status") in (None, "", "not_checked")),
+                "inaccessible": sum(1 for src in detail_sources if src.get("audit_status") == "inaccessible"),
+                "mismatch": sum(1 for src in detail_sources if src.get("audit_status") == "mismatch"),
+            }
+            audit_cols = st.columns(4)
+            audit_cols[0].metric("Acessíveis", audit_counts["accessible"])
+            audit_cols[1].metric("Não auditadas", audit_counts["not_checked"])
+            audit_cols[2].metric("Inacessíveis", audit_counts["inaccessible"])
+            audit_cols[3].metric("Conteúdo divergente", audit_counts["mismatch"])
+
+            detail_source_id_set = {src.get("id") for src in detail_sources if src.get("id")}
+            confirmed_relations = [
+                rel for rel in evidence_source_relationships
+                if rel.get("review_status") == "confirmed_editorial"
+                and rel.get("source_id") in detail_source_id_set
+                and rel.get("related_source_id") in detail_source_id_set
+            ]
+            relation_counts = {
+                kind: sum(1 for rel in confirmed_relations if rel.get("relationship_type") == kind)
+                for kind in ("duplicate", "repost", "same_discussion", "independent", "contextual")
+            }
+            st.write(
+                f"Relações confirmadas: duplicadas {relation_counts['duplicate']} · "
+                f"republicações {relation_counts['repost']} · mesma discussão {relation_counts['same_discussion']} · "
+                f"independentes {relation_counts['independent']} · contextuais {relation_counts['contextual']}."
+            )
+            if detail_sources:
+                with st.expander("Ver fontes e situação individual da auditoria", expanded=False):
+                    for detail_source in sorted(detail_sources, key=lambda item: (item.get("audit_status") or "not_checked", item.get("title") or item.get("source_name") or "")):
+                        detail_source_label = detail_source.get("title") or detail_source.get("source_name") or detail_source.get("author_or_community") or "Fonte sem título"
+                        detail_source_meta = [
+                            str(detail_source.get("audit_status") or "not_checked"),
+                            str(detail_source.get("reliability_level") or "confiabilidade não avaliada"),
+                            str(detail_source.get("author_or_community") or "comunidade/autoria não informada")
+                        ]
+                        st.markdown(f"**{detail_source_label}**")
+                        st.caption(" · ".join(detail_source_meta))
+                        if detail_source.get("url"):
+                            st.markdown(f"[Abrir fonte]({detail_source['url']})")
+                        source_relations = [
+                            rel for rel in confirmed_relations
+                            if rel.get("source_id") == detail_source.get("id")
+                            or rel.get("related_source_id") == detail_source.get("id")
+                        ]
+                        if source_relations:
+                            relation_labels = []
+                            for relation in source_relations:
+                                relation_type = relation.get("relationship_type") or "relação não especificada"
+                                other_id = relation.get("related_source_id") if relation.get("source_id") == detail_source.get("id") else relation.get("source_id")
+                                other_source = source_by_id.get(other_id, {})
+                                other_label = other_source.get("title") or other_source.get("source_name") or "outra fonte"
+                                relation_labels.append(f"{relation_type}: {other_label}")
+                            st.caption("Relações confirmadas: " + " · ".join(relation_labels))
+                        else:
+                            st.caption("Nenhuma relação editorial confirmada com outra fonte desta referência.")
+            else:
+                st.info("Ainda não há fontes vinculadas para auditar nesta referência.")
+
             direct_rows = []
             direct_seen = set()
             for link in links_by_watch.get(selected_reference, []):
