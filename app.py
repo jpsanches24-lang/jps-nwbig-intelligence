@@ -2947,18 +2947,50 @@ if selected_brand:
                     tier_watch_id = tier_version.get("watch_id")
                     tier_version_id = tier_version.get("id")
                     tier_obs = observations_by_version.get(tier_version_id, [])
-                    tier_links = [
-                        link for link in links_by_watch.get(tier_watch_id, [])
+
+                    # Só considera fontes ligadas às observações desta versão exata.
+                    # Um vínculo editorial no nível do relógio, isoladamente, não prova
+                    # que a fonte sustenta esta fábrica/versão.
+                    version_source_ids = list(dict.fromkeys(
+                        observation.get("evidence_source_id")
+                        for observation in tier_obs
+                        if observation.get("evidence_source_id")
+                    ))
+                    version_sources = [
+                        source_by_id.get(source_id, {})
+                        for source_id in version_source_ids
+                    ]
+                    version_sources_with_url = [
+                        source for source in version_sources
+                        if (source.get("url") or "").strip()
+                    ]
+                    editorial_link_source_ids = {
+                        link.get("evidence_source_id")
+                        for link in links_by_watch.get(tier_watch_id, [])
                         if link.get("link_status") == "editorial_match"
+                        and link.get("evidence_source_id")
+                    }
+                    exact_source_matches = [
+                        source_id for source_id in version_source_ids
+                        if source_id in editorial_link_source_ids
                     ]
-                    tier_sources_with_url = [
-                        source_by_id.get(link.get("evidence_source_id"), {})
-                        for link in tier_links
-                        if (source_by_id.get(link.get("evidence_source_id"), {}).get("url") or "").strip()
+                    exact_source_matches_with_url = [
+                        source_id for source_id in exact_source_matches
+                        if (source_by_id.get(source_id, {}).get("url") or "").strip()
                     ]
-                    if not tier_obs or not tier_links or not tier_sources_with_url:
+
+                    if (not tier_obs or not version_sources_with_url
+                            or not exact_source_matches_with_url):
                         tier_watch = watch_by_id.get(tier_watch_id, {})
                         tier_factory = factory_by_id.get(tier_version.get("factory_id"), {})
+                        if not tier_obs:
+                            trace_status = "Sem observação vinculada à versão exata"
+                        elif not version_sources_with_url:
+                            trace_status = "Observação da versão sem fonte com URL"
+                        elif not exact_source_matches_with_url:
+                            trace_status = "Fonte da versão sem vínculo editorial exato com a referência"
+                        else:
+                            trace_status = "Rastreabilidade parcial"
                         tier_assessment_gaps.append({
                             "Classificação": "NWBIG" if tier_category == "nwbig" else "Super Rep",
                             "Marca": tier_watch.get("brand") or "",
@@ -2966,10 +2998,13 @@ if selected_brand:
                             "Referência exata": tier_watch.get("reference") or "",
                             "Fábrica": tier_factory.get("name") or "Não identificada",
                             "Versão": tier_version.get("version_label") or "",
-                            "Evidências declaradas": tier_assessment.get("evidence_count"),
-                            "Observações vinculadas": len(tier_obs),
-                            "Vínculos editoriais": len(tier_links),
-                            "Fontes editoriais com URL": len(tier_sources_with_url),
+                            "Evidências declaradas na avaliação": tier_assessment.get("evidence_count"),
+                            "Observações vinculadas à versão": len(tier_obs),
+                            "Fontes distintas vinculadas à versão": len(version_source_ids),
+                            "Fontes da versão com URL": len(version_sources_with_url),
+                            "Fontes também vinculadas editorialmente à referência": len(exact_source_matches),
+                            "Fontes coincidentes com URL": len(exact_source_matches_with_url),
+                            "Diagnóstico": trace_status,
                             "Avaliação": tier_assessment.get("assessor_notes") or "",
                             "Assessment ID": tier_assessment.get("id") or ""
                         })
