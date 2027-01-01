@@ -584,9 +584,40 @@ else:
             st.session_state["jps_selected_reference"] = None
             st.rerun()
         st.markdown(f"### {selected_model}")
-        st.caption(f"{len(model_watches)} referência(s) cadastrada(s) · cada cartão reúne imagem, referência e inteligência comunitária")
+        st.caption(f"{len(model_watches)} referência(s) cadastrada(s) · filtre por referência e classificação")
+        filter_col, tier_col = st.columns([2, 1])
+        with filter_col:
+            reference_query = st.text_input(
+                "Buscar referência",
+                placeholder="Ex.: 126610, RM055, 5711",
+                key="jps_reference_search",
+            )
+        with tier_col:
+            tier_filter = st.selectbox(
+                "Classificação",
+                ["Todas", "NWBIG", "Super Rep", "Réplica"],
+                key="jps_reference_tier",
+            )
+        visible_model_watches = []
+        for candidate in model_watches:
+            candidate_ref = str(candidate.get("reference") or "")
+            candidate_text = " ".join(str(candidate.get(field) or "") for field in ("reference", "model", "collection", "movement"))
+            if reference_query.strip().casefold() not in candidate_text.casefold():
+                continue
+            candidate_classification, _ = reference_intelligence_by_watch.get(candidate.get("watch_id"), ("Replica", None))
+            candidate_tiers = candidate_classification.split(" · ")
+            if tier_filter == "NWBIG" and "NWBIG" not in candidate_tiers:
+                continue
+            if tier_filter == "Super Rep" and "Super Rep" not in candidate_tiers:
+                continue
+            if tier_filter == "Réplica" and "Replica" not in candidate_tiers:
+                continue
+            visible_model_watches.append(candidate)
+        st.caption(f"{len(visible_model_watches)} de {len(model_watches)} referências")
+        if not visible_model_watches:
+            st.info("Nenhuma referência corresponde aos filtros selecionados.")
         card_cols = st.columns(3)
-        for card_index, watch in enumerate(sorted(model_watches, key=lambda item: str(item.get("reference") or ""))):
+        for card_index, watch in enumerate(sorted(visible_model_watches, key=lambda item: str(item.get("reference") or ""))):
             with card_cols[card_index % 3]:
                 with st.container(border=True):
                     if watch.get("primary_image"):
@@ -621,6 +652,21 @@ else:
                     else:
                         st.caption("Sem evidências verificadas suficientes para destacar uma fábrica neste resumo")
                     st.caption("Este resumo destaca apenas fábricas com observações verificadas e fontes acessíveis; não substitui a lista completa de fábricas e recomendações exibida nos detalhes. Ausência de destaque não é avaliação negativa.")
+                    with st.expander("Ficha técnica e descrição"):
+                        st.write(watch.get("description") or "Descrição técnica ainda não cadastrada.")
+                        detail_rows = [
+                            ("Coleção", watch.get("collection")),
+                            ("Movimento", watch.get("movement")),
+                            ("Diâmetro", watch.get("diameter_mm")),
+                            ("Dimensões da caixa", watch.get("case_dimensions")),
+                            ("Ano de lançamento", watch.get("release_year")),
+                            ("Início de produção", watch.get("production_start_year")),
+                            ("Fim de produção", watch.get("production_end_year")),
+                            ("Situação", watch.get("production_status")),
+                        ]
+                        for detail_label, detail_value in detail_rows:
+                            if detail_value not in (None, ""):
+                                st.markdown(f"- **{detail_label}:** {detail_value}")
 
 if selected_brand:
     # Renderização sob demanda: somente a seção selecionada é construída.
