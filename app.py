@@ -1911,6 +1911,71 @@ if selected_brand:
         else:
             st.info("Ainda não há observações classificadas por componente.")
 
+        st.markdown("### Integridade do catálogo")
+        st.caption("Cobertura calculada com os registros carregados nesta sessão. Ausência de dado significa documentação ainda não cadastrada ou não disponível na consulta; não é uma avaliação negativa do relógio.")
+        catalog_audit_rows = []
+        for watch in watches:
+            watch_id = watch.get("watch_id")
+            watch_versions = versions_by_watch.get(watch_id, [])
+            watch_observations = [
+                obs for version in watch_versions
+                for obs in observations_by_version.get(version.get("id"), [])
+            ]
+            watch_assessments = [
+                assessment for version in watch_versions
+                for assessment in assessments_by_version.get(version.get("id"), [])
+            ]
+            image_count = len(images_by_watch.get(watch_id, []))
+            source_ids_for_watch = {
+                obs.get("evidence_source_id") for obs in watch_observations
+                if obs.get("evidence_source_id")
+            }
+            source_ids_for_watch.update(
+                link.get("evidence_source_id")
+                for link in links_by_watch.get(watch_id, [])
+                if link.get("evidence_source_id")
+            )
+            missing_items = []
+            if image_count == 0:
+                missing_items.append("Imagem")
+            if not watch.get("movement"):
+                missing_items.append("Movimento")
+            if not watch.get("diameter"):
+                missing_items.append("Diâmetro")
+            if not watch.get("description"):
+                missing_items.append("Descrição")
+            if not watch_versions:
+                missing_items.append("Versão/fábrica")
+            if not watch_observations:
+                missing_items.append("Observações técnicas")
+            if not source_ids_for_watch:
+                missing_items.append("Fontes")
+            if not watch_assessments:
+                missing_items.append("Avaliações")
+            catalog_audit_rows.append({
+                "Marca": watch.get("brand") or "Não informada",
+                "Modelo": watch.get("model") or "",
+                "Referência": watch.get("reference") or "Não informada",
+                "Imagens": image_count,
+                "Versões": len(watch_versions),
+                "Observações": len(watch_observations),
+                "Fontes": len(source_ids_for_watch),
+                "Avaliações": len(watch_assessments),
+                "Lacunas": " · ".join(missing_items) if missing_items else "Cobertura básica preenchida",
+            })
+
+        audit_totals = st.columns(4)
+        audit_totals[0].metric("Referências no catálogo", len(watches))
+        audit_totals[1].metric("Com imagem", sum(1 for row in catalog_audit_rows if row["Imagens"] > 0))
+        audit_totals[2].metric("Com observações", sum(1 for row in catalog_audit_rows if row["Observações"] > 0))
+        audit_totals[3].metric("Com fontes", sum(1 for row in catalog_audit_rows if row["Fontes"] > 0))
+        catalog_gaps = [row for row in catalog_audit_rows if row["Lacunas"] != "Cobertura básica preenchida"]
+        if catalog_gaps:
+            st.dataframe(catalog_gaps, use_container_width=True, hide_index=True)
+            st.caption(f"{len(catalog_gaps)} de {len(watches)} referências apresentam ao menos uma lacuna nos campos monitorados.")
+        else:
+            st.success("Todas as referências têm cobertura básica nos campos monitorados.")
+
         st.markdown("### Lacunas por referência")
         core_components = {
             "case": "Caixa",
