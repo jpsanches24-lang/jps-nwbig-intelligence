@@ -694,6 +694,50 @@ else:
                                 st.markdown(f"[Abrir publicação original]({source['url']})")
                     else:
                         st.caption("Sem observações vinculadas a esta versão.")
+            # Indicadores de cobertura documental da referência (não são notas de qualidade).
+            detail_version_ids = {v.get("id") for v in detail_versions if v.get("id")}
+            detail_observations = [
+                obs for version_id in detail_version_ids
+                for obs in observations_by_version.get(version_id, [])
+            ]
+            detail_source_ids = {
+                obs.get("evidence_source_id") for obs in detail_observations
+                if obs.get("evidence_source_id")
+            }
+            detail_source_keys = {
+                source_dedup_key(source_by_id.get(source_id, {}))
+                for source_id in detail_source_ids
+                if source_by_id.get(source_id)
+                and (source_by_id[source_id].get("url") or source_by_id[source_id].get("title") or source_by_id[source_id].get("source_name"))
+            }
+            detail_component_labels = {
+                "case": "Caixa", "dial": "Mostrador", "hands": "Ponteiros",
+                "bezel": "Bezel", "crystal": "Cristal", "bracelet": "Pulseira",
+                "movement": "Movimento", "finishing": "Acabamento",
+                "consistency": "Consistência", "service": "Serviço",
+                "qc": "Controle de qualidade", "other": "Outros"
+            }
+            covered_components = {
+                detail_component_labels.get(obs.get("category"), str(obs.get("category") or "Outros"))
+                for obs in detail_observations if obs.get("category")
+            }
+            direct_source_count = len({
+                source_dedup_key(source_by_id.get(link.get("evidence_source_id"), {}))
+                for link in links_by_watch.get(selected_reference, [])
+                if source_by_id.get(link.get("evidence_source_id"))
+                and (source_by_id[link.get("evidence_source_id")].get("url") or source_by_id[link.get("evidence_source_id")].get("title") or source_by_id[link.get("evidence_source_id")].get("source_name"))
+            })
+            st.markdown("### Cobertura documental")
+            st.caption("Indicadores de volume e abrangência dos registros disponíveis para esta referência; não representam validação de qualidade.")
+            coverage_cols = st.columns(4)
+            coverage_cols[0].metric("Versões registradas", len(detail_versions))
+            coverage_cols[1].metric("Observações", len(detail_observations))
+            coverage_cols[2].metric("Fontes nas observações", len(detail_source_keys))
+            coverage_cols[3].metric("Componentes documentados", len(covered_components))
+            if covered_components:
+                st.caption("Componentes com ao menos um registro: " + " · ".join(sorted(covered_components)))
+            st.caption(f"Fontes relacionadas diretamente à referência: {direct_source_count} · vínculos contextuais separados das observações atribuídas a versões/fábricas.")
+
             direct_rows = []
             direct_seen = set()
             for link in links_by_watch.get(selected_reference, []):
