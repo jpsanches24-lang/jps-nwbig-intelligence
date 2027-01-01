@@ -578,167 +578,284 @@ else:
                         st.session_state["jps_selected_reference"] = None
                         st.rerun()
     else:
-        model_watches = [w for w in brand_watches if (w.get("model") or "Modelo não especificado") == selected_model]
-        if st.button("← Voltar aos modelos", key="back_models"):
-            st.session_state["jps_selected_model"] = None
-            st.session_state["jps_selected_reference"] = None
-            st.rerun()
-        st.markdown(f"### {selected_model}")
-        st.caption(f"{len(model_watches)} referência(s) cadastrada(s) · filtre por referência e classificação")
-        filter_col, tier_col = st.columns([2, 1])
-        with filter_col:
-            reference_query = st.text_input(
-                "Buscar referência",
-                placeholder="Ex.: 126610, RM055, 5711",
-                key="jps_reference_search",
-            )
-        with tier_col:
-            tier_filter = st.selectbox(
-                "Classificação",
-                ["Todas", "NWBIG", "Super Rep", "Réplica"],
-                key="jps_reference_tier",
-            )
-        visible_model_watches = []
-        for candidate in model_watches:
-            candidate_ref = str(candidate.get("reference") or "")
-            candidate_text = " ".join(str(candidate.get(field) or "") for field in ("reference", "model", "collection", "movement"))
-            if reference_query.strip().casefold() not in candidate_text.casefold():
-                continue
-            candidate_classification, _ = reference_intelligence_by_watch.get(candidate.get("watch_id"), ("Replica", None))
-            candidate_tiers = candidate_classification.split(" · ")
-            if tier_filter == "NWBIG" and "NWBIG" not in candidate_tiers:
-                continue
-            if tier_filter == "Super Rep" and "Super Rep" not in candidate_tiers:
-                continue
-            if tier_filter == "Réplica" and "Replica" not in candidate_tiers:
-                continue
-            visible_model_watches.append(candidate)
-        st.caption(f"{len(visible_model_watches)} de {len(model_watches)} referências")
-        if not visible_model_watches:
-            st.info("Nenhuma referência corresponde aos filtros selecionados.")
-        card_cols = st.columns(3)
-        for card_index, watch in enumerate(sorted(visible_model_watches, key=lambda item: str(item.get("reference") or ""))):
-            with card_cols[card_index % 3]:
-                with st.container(border=True):
-                    if watch.get("primary_image"):
-                        st.image(watch["primary_image"], use_container_width=True)
+        if selected_reference:
+            detail_watch = watch_by_id.get(selected_reference)
+            if not detail_watch or detail_watch.get("brand") != selected_brand:
+                st.session_state["jps_selected_reference"] = None
+                st.rerun()
+            if st.button("← Voltar às referências", key="back_reference_list"):
+                st.session_state["jps_selected_reference"] = None
+                st.rerun()
+            detail_classification, detail_factory = reference_intelligence_by_watch.get(selected_reference, ("Não classificado", None))
+            st.markdown(f"## {detail_watch.get('brand') or ''} · {detail_watch.get('model') or ''}")
+            st.markdown(f"# Referência {detail_watch.get('reference') or 'Não informada'}")
+            hero_col, summary_col = st.columns([1.15, 1.85], gap="large")
+            with hero_col:
+                if detail_watch.get("primary_image"):
+                    st.image(detail_watch["primary_image"], use_container_width=True)
+                else:
+                    st.markdown("<div style='height:300px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#202329,#101114);border:1px solid #39352d;border-radius:8px;font-size:72px'>⌚</div>", unsafe_allow_html=True)
+            with summary_col:
+                st.markdown("### Visão editorial")
+                if "NWBIG" in detail_classification:
+                    st.success("NWBIG")
+                if "Super Rep" in detail_classification:
+                    st.info("Super Rep")
+                if "Replica" in detail_classification:
+                    st.caption("Réplica · sem classificação NWBIG/Super Rep")
+                st.write(detail_watch.get("description") or "Descrição ainda não cadastrada.")
+                if detail_factory:
+                    st.metric("Fábrica com maior volume de evidências verificadas", detail_factory.get("factory") or "Não identificada")
+                    st.caption("Indicador de volume documental, não garantia de qualidade nem consenso.")
+                else:
+                    st.caption("Ainda não há base verificada suficiente para destacar uma fábrica.")
+            st.markdown("### Especificações")
+            spec_rows = [
+                ("Coleção", detail_watch.get("collection")),
+                ("Movimento", detail_watch.get("movement")),
+                ("Diâmetro", detail_watch.get("diameter_mm")),
+                ("Dimensões da caixa", detail_watch.get("case_dimensions")),
+                ("Ano de lançamento", detail_watch.get("release_year")),
+                ("Início da produção", detail_watch.get("production_start_year")),
+                ("Fim da produção", detail_watch.get("production_end_year")),
+                ("Situação de produção", detail_watch.get("production_status")),
+            ]
+            populated_specs = [{"Especificação": label, "Dados": value} for label, value in spec_rows if value not in (None, "")]
+            if populated_specs:
+                st.dataframe(populated_specs, use_container_width=True, hide_index=True)
+            else:
+                st.info("As especificações técnicas ainda não foram preenchidas.")
+            st.markdown("### Fábricas, versões e evidências")
+            detail_versions = versions_by_watch.get(selected_reference, [])
+            if not detail_versions:
+                st.info("Nenhuma associação de fábrica/versão cadastrada para esta referência.")
+            for version in detail_versions:
+                factory = factory_by_id.get(version.get("factory_id"), {})
+                factory_name = factory.get("name") or "Fábrica não informada"
+                version_label = version.get("version_label") or "Versão não especificada"
+                with st.expander(f"{factory_name} · {version_label}", expanded=True):
+                    version_meta = []
+                    if version.get("status"):
+                        version_meta.append(f"Status da versão: {version.get('status')}")
+                    if factory.get("identity_confidence"):
+                        version_meta.append(f"Confiança da identidade: {factory.get('identity_confidence')}")
+                    if version_meta:
+                        st.caption(" · ".join(version_meta))
+                    if version.get("notes"):
+                        st.write(version.get("notes"))
+                    version_assessments = assessments_by_version.get(version.get("id"), [])
+                    if version_assessments:
+                        st.markdown("**Avaliações registradas**")
+                        for assessment in version_assessments:
+                            metrics = []
+                            if assessment.get("evidence_count") is not None:
+                                metrics.append(f"{assessment.get('evidence_count')} evidência(s)")
+                            if assessment.get("score") is not None:
+                                metrics.append(f"nota {float(assessment['score']):.1f}/10")
+                            if assessment.get("confidence") is not None:
+                                metrics.append(f"confiança {float(assessment['confidence']):.2f}")
+                            st.markdown(f"- **{assessment.get('category') or 'Categoria não informada'}**" + (" · " + " · ".join(metrics) if metrics else ""))
+                            if assessment.get("assessor_notes"):
+                                st.caption(assessment.get("assessor_notes"))
+                    version_observations = observations_by_version.get(version.get("id"), [])
+                    if version_observations:
+                        st.markdown("**Observações e publicações**")
+                        for observation in version_observations:
+                            source = source_by_id.get(observation.get("evidence_source_id"), {})
+                            source_label = source.get("author_or_community") or source.get("title") or source.get("source_name") or "Fonte não identificada"
+                            source_date = str(source.get("published_at") or source.get("captured_at") or "Data não informada")[:10]
+                            st.markdown(f"- **{source_label}** · {source_date} · {observation.get('category') or 'Categoria não informada'} · {observation.get('evidence_level') or 'nível não informado'}")
+                            st.write(observation.get("claim") or observation.get("observation") or "Sem descrição textual.")
+                            if source.get("url"):
+                                st.markdown(f"[Abrir publicação original]({source['url']})")
                     else:
-                        st.markdown(
-                            "<div style='height:190px;display:flex;align-items:center;justify-content:center;"
-                            "background:linear-gradient(145deg,#202329,#101114);border-radius:8px;"
-                            "border:1px solid #343840;font-size:52px'>⌚</div>",
-                            unsafe_allow_html=True,
-                        )
-                    st.markdown(f"**{selected_brand} · {selected_model}**")
-                    st.markdown(f"**Ref. {watch.get('reference') or 'Não informada'}**")
-                    classification, best_factory = reference_intelligence_by_watch.get(watch.get("watch_id"), ("Não classificado", None))
-                    displayed_tiers = classification.split(" · ")
-                    if "NWBIG" in displayed_tiers:
-                        st.success("NWBIG")
-                    if "Super Rep" in displayed_tiers:
-                        st.info("Super Rep")
-                    if "Replica" in displayed_tiers:
-                        st.caption("Réplica · sem classificação NWBIG/Super Rep")
-                    if not any(tier in displayed_tiers for tier in ("NWBIG", "Super Rep", "Replica")):
-                        st.caption("Classificação: em avaliação")
-                    if best_factory:
-                        st.markdown(f"**Fábrica com maior volume de evidências verificadas:** {best_factory['factory']}")
-                        if best_factory["score"] is not None:
-                            st.caption(f"Avaliação média registrada: {best_factory['score']:.1f}/10")
+                        st.caption("Sem observações vinculadas a esta versão.")
+            direct_rows = []
+            direct_seen = set()
+            for link in links_by_watch.get(selected_reference, []):
+                source = source_by_id.get(link.get("evidence_source_id"), {})
+                source_key = source_dedup_key(source)
+                if source_key in direct_seen or not (source.get("url") or source.get("title") or source.get("source_name")):
+                    continue
+                direct_seen.add(source_key)
+                direct_rows.append((link, source))
+            if direct_rows:
+                st.markdown("### Fontes relacionadas à referência")
+                st.caption("Contexto geral da referência; estas publicações não são atribuídas automaticamente a uma fábrica.")
+                for link, source in direct_rows:
+                    source_label = source.get("author_or_community") or source.get("title") or source.get("source_name") or "Fonte"
+                    source_date = str(source.get("published_at") or source.get("captured_at") or "Data não informada")[:10]
+                    st.markdown(f"- **{source_label}** · {source_date} · {link.get('link_status') or 'status não informado'}")
+                    if link.get("relevance_note"):
+                        st.caption(link.get("relevance_note"))
+                    if source.get("url"):
+                        st.markdown(f"[Abrir publicação]({source['url']})")
+        else:
+            model_watches = [w for w in brand_watches if (w.get("model") or "Modelo não especificado") == selected_model]
+            if st.button("← Voltar aos modelos", key="back_models"):
+                st.session_state["jps_selected_model"] = None
+                st.session_state["jps_selected_reference"] = None
+                st.rerun()
+            st.markdown(f"### {selected_model}")
+            st.caption(f"{len(model_watches)} referência(s) cadastrada(s) · filtre por referência e classificação")
+            filter_col, tier_col = st.columns([2, 1])
+            with filter_col:
+                reference_query = st.text_input(
+                    "Buscar referência",
+                    placeholder="Ex.: 126610, RM055, 5711",
+                    key="jps_reference_search",
+                )
+            with tier_col:
+                tier_filter = st.selectbox(
+                    "Classificação",
+                    ["Todas", "NWBIG", "Super Rep", "Réplica"],
+                    key="jps_reference_tier",
+                )
+            visible_model_watches = []
+            for candidate in model_watches:
+                candidate_ref = str(candidate.get("reference") or "")
+                candidate_text = " ".join(str(candidate.get(field) or "") for field in ("reference", "model", "collection", "movement"))
+                if reference_query.strip().casefold() not in candidate_text.casefold():
+                    continue
+                candidate_classification, _ = reference_intelligence_by_watch.get(candidate.get("watch_id"), ("Replica", None))
+                candidate_tiers = candidate_classification.split(" · ")
+                if tier_filter == "NWBIG" and "NWBIG" not in candidate_tiers:
+                    continue
+                if tier_filter == "Super Rep" and "Super Rep" not in candidate_tiers:
+                    continue
+                if tier_filter == "Réplica" and "Replica" not in candidate_tiers:
+                    continue
+                visible_model_watches.append(candidate)
+            st.caption(f"{len(visible_model_watches)} de {len(model_watches)} referências")
+            if not visible_model_watches:
+                st.info("Nenhuma referência corresponde aos filtros selecionados.")
+            card_cols = st.columns(3)
+            for card_index, watch in enumerate(sorted(visible_model_watches, key=lambda item: str(item.get("reference") or ""))):
+                with card_cols[card_index % 3]:
+                    with st.container(border=True):
+                        if watch.get("primary_image"):
+                            st.image(watch["primary_image"], use_container_width=True)
                         else:
-                            st.caption(f"{best_factory['positive']} relato(s) positivo(s) · {best_factory['evidence_count']} evidência(s)")
-                        if best_factory["sources"]:
-                            st.caption("Fontes: " + " · ".join(best_factory["sources"][:2]))
-                    else:
-                        st.caption("Sem evidências verificadas suficientes para destacar uma fábrica neste resumo")
-                    st.caption("Este resumo destaca apenas fábricas com observações verificadas e fontes acessíveis; não substitui a lista completa de fábricas e recomendações exibida nos detalhes. Ausência de destaque não é avaliação negativa.")
-                    with st.expander("Ficha técnica e descrição"):
-                        st.write(watch.get("description") or "Descrição técnica ainda não cadastrada.")
-                        detail_rows = [
-                            ("Coleção", watch.get("collection")),
-                            ("Movimento", watch.get("movement")),
-                            ("Diâmetro", watch.get("diameter_mm")),
-                            ("Dimensões da caixa", watch.get("case_dimensions")),
-                            ("Ano de lançamento", watch.get("release_year")),
-                            ("Início de produção", watch.get("production_start_year")),
-                            ("Fim de produção", watch.get("production_end_year")),
-                            ("Situação", watch.get("production_status")),
-                        ]
-                        for detail_label, detail_value in detail_rows:
-                            if detail_value not in (None, ""):
-                                st.markdown(f"- **{detail_label}:** {detail_value}")
-
-                        st.markdown("---")
-                        st.markdown("**Histórico de fábricas e evidências**")
-                        reference_versions = versions_by_watch.get(watch.get("watch_id"), [])
-                        if not reference_versions:
-                            st.caption("Nenhuma associação de fábrica/versão cadastrada para esta referência.")
-                        for version in reference_versions:
-                            factory = factory_by_id.get(version.get("factory_id"), {})
-                            factory_name = factory.get("name") or "Fábrica não informada"
-                            version_label = version.get("version_label") or "Versão não especificada"
-                            association_notes = version.get("notes")
-                            st.markdown(f"**{factory_name}** · {version_label}")
-                            metadata = []
-                            if version.get("status"):
-                                metadata.append(f"status: {version.get('status')}")
-                            if factory.get("identity_confidence"):
-                                metadata.append(f"identidade: {factory.get('identity_confidence')}")
-                            if metadata:
-                                st.caption(" · ".join(metadata))
-                            if association_notes:
-                                st.caption(association_notes)
-
-                            version_assessments = assessments_by_version.get(version.get("id"), [])
-                            if version_assessments:
-                                for assessment in version_assessments:
-                                    category = assessment.get("category") or "Categoria não informada"
-                                    assessment_bits = []
-                                    if assessment.get("evidence_count") is not None:
-                                        assessment_bits.append(f"{assessment.get('evidence_count')} evidência(s)")
-                                    if assessment.get("score") is not None:
-                                        assessment_bits.append(f"nota {float(assessment['score']):.1f}/10")
-                                    if assessment.get("confidence") is not None:
-                                        assessment_bits.append(f"confiança {float(assessment['confidence']):.2f}")
-                                    st.markdown(f"- **Avaliação {category}**" + (" · " + " · ".join(assessment_bits) if assessment_bits else ""))
-                                    if assessment.get("assessor_notes"):
-                                        st.caption(assessment.get("assessor_notes"))
-
-                            version_observations = observations_by_version.get(version.get("id"), [])
-                            if version_observations:
-                                for observation in version_observations:
-                                    source = source_by_id.get(observation.get("evidence_source_id"), {})
-                                    claim = observation.get("claim") or observation.get("observation") or "Observação sem descrição textual."
-                                    source_name = source.get("author_or_community") or source.get("title") or source.get("source_name") or "Fonte não identificada"
-                                    source_date = str(source.get("published_at") or source.get("captured_at") or "Data não informada")[:10]
-                                    evidence_meta = " · ".join(str(value) for value in (observation.get("category"), observation.get("evidence_level"), observation.get("sentiment")) if value)
-                                    st.markdown(f"- {source_name} · {source_date}" + (f" · {evidence_meta}" if evidence_meta else ""))
-                                    st.caption(claim)
-                                    if source.get("url"):
-                                        st.markdown(f"[Abrir publicação original]({source['url']})")
+                            st.markdown(
+                                "<div style='height:190px;display:flex;align-items:center;justify-content:center;"
+                                "background:linear-gradient(145deg,#202329,#101114);border-radius:8px;"
+                                "border:1px solid #343840;font-size:52px'>⌚</div>",
+                                unsafe_allow_html=True,
+                            )
+                        st.markdown(f"**{selected_brand} · {selected_model}**")
+                        st.markdown(f"**Ref. {watch.get('reference') or 'Não informada'}**")
+                        classification, best_factory = reference_intelligence_by_watch.get(watch.get("watch_id"), ("Não classificado", None))
+                        displayed_tiers = classification.split(" · ")
+                        if "NWBIG" in displayed_tiers:
+                            st.success("NWBIG")
+                        if "Super Rep" in displayed_tiers:
+                            st.info("Super Rep")
+                        if "Replica" in displayed_tiers:
+                            st.caption("Réplica · sem classificação NWBIG/Super Rep")
+                        if not any(tier in displayed_tiers for tier in ("NWBIG", "Super Rep", "Replica")):
+                            st.caption("Classificação: em avaliação")
+                        if best_factory:
+                            st.markdown(f"**Fábrica com maior volume de evidências verificadas:** {best_factory['factory']}")
+                            if best_factory["score"] is not None:
+                                st.caption(f"Avaliação média registrada: {best_factory['score']:.1f}/10")
                             else:
-                                st.caption("Sem observações vinculadas a esta versão.")
+                                st.caption(f"{best_factory['positive']} relato(s) positivo(s) · {best_factory['evidence_count']} evidência(s)")
+                            if best_factory["sources"]:
+                                st.caption("Fontes: " + " · ".join(best_factory["sources"][:2]))
+                        else:
+                            st.caption("Sem evidências verificadas suficientes para destacar uma fábrica neste resumo")
+                        st.caption("Este resumo destaca apenas fábricas com observações verificadas e fontes acessíveis; não substitui a lista completa de fábricas e recomendações exibida nos detalhes. Ausência de destaque não é avaliação negativa.")
+                        if st.button("Abrir ficha completa", key=f"open_reference_{watch.get('watch_id')}", use_container_width=True):
+                        st.session_state["jps_selected_reference"] = watch.get("watch_id")
+                        st.rerun()
+                    with st.expander("Ficha técnica e descrição"):
+                            st.write(watch.get("description") or "Descrição técnica ainda não cadastrada.")
+                            detail_rows = [
+                                ("Coleção", watch.get("collection")),
+                                ("Movimento", watch.get("movement")),
+                                ("Diâmetro", watch.get("diameter_mm")),
+                                ("Dimensões da caixa", watch.get("case_dimensions")),
+                                ("Ano de lançamento", watch.get("release_year")),
+                                ("Início de produção", watch.get("production_start_year")),
+                                ("Fim de produção", watch.get("production_end_year")),
+                                ("Situação", watch.get("production_status")),
+                            ]
+                            for detail_label, detail_value in detail_rows:
+                                if detail_value not in (None, ""):
+                                    st.markdown(f"- **{detail_label}:** {detail_value}")
 
-                        direct_sources = []
-                        direct_seen = set()
-                        for link in links_by_watch.get(watch.get("watch_id"), []):
-                            source = source_by_id.get(link.get("evidence_source_id"), {})
-                            source_key = source_dedup_key(source)
-                            if source_key in direct_seen or not (source.get("url") or source.get("title") or source.get("source_name")):
-                                continue
-                            direct_seen.add(source_key)
-                            direct_sources.append((link, source))
-                        if direct_sources:
-                            st.markdown("**Fontes relacionadas à referência (contexto geral)**")
-                            st.caption("Estas fontes estão ligadas à referência, mas não são atribuídas automaticamente a uma fábrica.")
-                            for link, source in direct_sources:
-                                source_name = source.get("author_or_community") or source.get("title") or source.get("source_name") or "Fonte"
-                                source_date = str(source.get("published_at") or source.get("captured_at") or "Data não informada")[:10]
-                                st.markdown(f"- {source_name} · {source_date} · {link.get('link_status') or 'status não informado'}")
-                                if link.get("relevance_note"):
-                                    st.caption(link.get("relevance_note"))
-                                if source.get("url"):
-                                    st.markdown(f"[Abrir fonte]({source['url']})")
+                            st.markdown("---")
+                            st.markdown("**Histórico de fábricas e evidências**")
+                            reference_versions = versions_by_watch.get(watch.get("watch_id"), [])
+                            if not reference_versions:
+                                st.caption("Nenhuma associação de fábrica/versão cadastrada para esta referência.")
+                            for version in reference_versions:
+                                factory = factory_by_id.get(version.get("factory_id"), {})
+                                factory_name = factory.get("name") or "Fábrica não informada"
+                                version_label = version.get("version_label") or "Versão não especificada"
+                                association_notes = version.get("notes")
+                                st.markdown(f"**{factory_name}** · {version_label}")
+                                metadata = []
+                                if version.get("status"):
+                                    metadata.append(f"status: {version.get('status')}")
+                                if factory.get("identity_confidence"):
+                                    metadata.append(f"identidade: {factory.get('identity_confidence')}")
+                                if metadata:
+                                    st.caption(" · ".join(metadata))
+                                if association_notes:
+                                    st.caption(association_notes)
+
+                                version_assessments = assessments_by_version.get(version.get("id"), [])
+                                if version_assessments:
+                                    for assessment in version_assessments:
+                                        category = assessment.get("category") or "Categoria não informada"
+                                        assessment_bits = []
+                                        if assessment.get("evidence_count") is not None:
+                                            assessment_bits.append(f"{assessment.get('evidence_count')} evidência(s)")
+                                        if assessment.get("score") is not None:
+                                            assessment_bits.append(f"nota {float(assessment['score']):.1f}/10")
+                                        if assessment.get("confidence") is not None:
+                                            assessment_bits.append(f"confiança {float(assessment['confidence']):.2f}")
+                                        st.markdown(f"- **Avaliação {category}**" + (" · " + " · ".join(assessment_bits) if assessment_bits else ""))
+                                        if assessment.get("assessor_notes"):
+                                            st.caption(assessment.get("assessor_notes"))
+
+                                version_observations = observations_by_version.get(version.get("id"), [])
+                                if version_observations:
+                                    for observation in version_observations:
+                                        source = source_by_id.get(observation.get("evidence_source_id"), {})
+                                        claim = observation.get("claim") or observation.get("observation") or "Observação sem descrição textual."
+                                        source_name = source.get("author_or_community") or source.get("title") or source.get("source_name") or "Fonte não identificada"
+                                        source_date = str(source.get("published_at") or source.get("captured_at") or "Data não informada")[:10]
+                                        evidence_meta = " · ".join(str(value) for value in (observation.get("category"), observation.get("evidence_level"), observation.get("sentiment")) if value)
+                                        st.markdown(f"- {source_name} · {source_date}" + (f" · {evidence_meta}" if evidence_meta else ""))
+                                        st.caption(claim)
+                                        if source.get("url"):
+                                            st.markdown(f"[Abrir publicação original]({source['url']})")
+                                else:
+                                    st.caption("Sem observações vinculadas a esta versão.")
+
+                            direct_sources = []
+                            direct_seen = set()
+                            for link in links_by_watch.get(watch.get("watch_id"), []):
+                                source = source_by_id.get(link.get("evidence_source_id"), {})
+                                source_key = source_dedup_key(source)
+                                if source_key in direct_seen or not (source.get("url") or source.get("title") or source.get("source_name")):
+                                    continue
+                                direct_seen.add(source_key)
+                                direct_sources.append((link, source))
+                            if direct_sources:
+                                st.markdown("**Fontes relacionadas à referência (contexto geral)**")
+                                st.caption("Estas fontes estão ligadas à referência, mas não são atribuídas automaticamente a uma fábrica.")
+                                for link, source in direct_sources:
+                                    source_name = source.get("author_or_community") or source.get("title") or source.get("source_name") or "Fonte"
+                                    source_date = str(source.get("published_at") or source.get("captured_at") or "Data não informada")[:10]
+                                    st.markdown(f"- {source_name} · {source_date} · {link.get('link_status') or 'status não informado'}")
+                                    if link.get("relevance_note"):
+                                        st.caption(link.get("relevance_note"))
+                                    if source.get("url"):
+                                        st.markdown(f"[Abrir fonte]({source['url']})")
+
 
 if selected_brand:
     # Renderização sob demanda: somente a seção selecionada é construída.
