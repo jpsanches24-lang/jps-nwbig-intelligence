@@ -165,7 +165,7 @@ def fetch_all_tables():
         "genuine_prices": ("genuine_market_prices", "observed_at.desc", 1000),
         "monitoring_targets": ("monitoring_targets", "feed_label.asc", 1000),
         "monitoring_runs": ("monitoring_runs", "started_at.desc", 20),
-        "monitoring_discoveries": ("monitoring_discoveries", "created_at.desc", 200),
+        "monitoring_discoveries": ("monitoring_discoveries", "created_at.desc", 1000),
     }
 
     def load_one(item):
@@ -186,7 +186,8 @@ def fetch_all_tables():
                     return key, [], f"{response.status_code}: {response.text[:300]}"
                 page = response.json()
                 rows.extend(page)
-                if len(page) < limit:
+                # Descobertas podem acumular dezenas de milhares de linhas; o painel usa as 1.000 mais recentes para manter o carregamento responsivo.
+                if key == "monitoring_discoveries" or len(page) < limit:
                     break
                 offset += limit
             return key, rows, None
@@ -2383,9 +2384,10 @@ if selected_brand:
                 brand_key = watch.get("brand") or "Referência não localizada"
                 discovery_brand_counts[brand_key][status_key] += 1
             discovery_metric_cols = st.columns(3)
-            discovery_metric_cols[0].metric("Total carregado", len(monitoring_discoveries))
+            discovery_metric_cols[0].metric("Descobertas recentes carregadas", len(monitoring_discoveries))
             discovery_metric_cols[1].metric("Vinculadas para revisão", discovery_status_counts["linked_needs_review"])
             discovery_metric_cols[2].metric("Sem correspondência exata", discovery_status_counts["no_exact_reference_match"])
+            st.caption("Indicadores e filas desta seção consideram as até 1.000 descobertas mais recentes, ordenadas por data de detecção; não representam o total histórico de 48 mil registros.")
             discovery_status_rows = [
                 {"Estado": discovery_status_labels.get(status, status), "Quantidade": count}
                 for status, count in sorted(discovery_status_counts.items(), key=lambda item: (-item[1], item[0]))
