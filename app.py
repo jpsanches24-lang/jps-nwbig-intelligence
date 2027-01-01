@@ -2944,6 +2944,45 @@ if selected_brand:
                         st.caption("A classificação permanece visível conforme a regra editorial. Esta lista apenas sinaliza que a trilha de evidência precisa ser completada ou conferida; não rebaixa nem remove recomendações comunitárias.")
                         st.dataframe(tier_assessment_gaps, use_container_width=True, hide_index=True)
 
+                tier_scope_review_rows = []
+                for scope_assessment in assessments:
+                    scope_category = str(scope_assessment.get("category") or "").strip().casefold().replace(" ", "_")
+                    if scope_category not in ("nwbig", "super_rep") or int(scope_assessment.get("evidence_count") or 0) < 1:
+                        continue
+                    scope_version = version_by_id.get(scope_assessment.get("factory_model_version_id"), {})
+                    scope_watch_id = scope_version.get("watch_id")
+                    scope_watch = watch_by_id.get(scope_watch_id, {})
+                    scope_factory = factory_by_id.get(scope_version.get("factory_id"), {})
+                    scope_text = " ".join([
+                        str(scope_assessment.get("assessor_notes") or ""),
+                        str(scope_version.get("notes") or ""),
+                        str(scope_version.get("version_label") or "")
+                    ]).casefold()
+                    scope_terms = ("family-level", "family level", "nível de família", "por família",
+                                   "referência exata não", "exact reference", "exact suffix",
+                                   "sufixo não confirmado", "não transferir", "not transfer")
+                    if not any(term in scope_text for term in scope_terms):
+                        continue
+                    scope_links = links_by_watch.get(scope_watch_id, [])
+                    tier_scope_review_rows.append({
+                        "Classificação": "NWBIG" if scope_category == "nwbig" else "Super Rep",
+                        "Marca": scope_watch.get("brand") or "",
+                        "Modelo": scope_watch.get("model") or "",
+                        "Referência cadastrada": scope_watch.get("reference") or "",
+                        "Fábrica": scope_factory.get("name") or "Não identificada",
+                        "Versão": scope_version.get("version_label") or "",
+                        "Vínculos editoriais": sum(1 for item in scope_links if item.get("link_status") == "editorial_match"),
+                        "Vínculos contestados": sum(1 for item in scope_links if item.get("link_status") == "disputed"),
+                        "Vínculos em revisão": sum(1 for item in scope_links if item.get("link_status") == "needs_review"),
+                        "Ressalva de escopo": scope_assessment.get("assessor_notes") or scope_version.get("notes") or "",
+                        "Assessment ID": scope_assessment.get("id") or ""
+                    })
+                st.metric("Avaliações com ressalva de família/variante", len(tier_scope_review_rows))
+                if tier_scope_review_rows:
+                    with st.expander("Revisar recomendações de família aplicadas a referências específicas", expanded=False):
+                        st.caption("Lista de auditoria de escopo. Mantém a menção comunitária visível e mostra quando a fonte descreve uma família, variante ou sufixo diferente. Não altera tiers nem fábrica.")
+                        st.dataframe(tier_scope_review_rows, use_container_width=True, hide_index=True)
+
                 if versions_without_any_detail:
                     coverage_gap_rows = []
                     for gap_version in versions_without_any_detail:
