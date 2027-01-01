@@ -2237,6 +2237,134 @@ if selected_brand:
             if target_rows:
                 st.dataframe(target_rows, use_container_width=True, hide_index=True)
 
+            st.markdown("### Evolução documental por fábrica e referência")
+            st.caption("A evolução abaixo mede quando versões, observações e avaliações foram cadastradas. Não comprova quando uma fábrica alterou fisicamente um produto.")
+            evolution_rows = []
+            for version in versions:
+                watch = watch_by_id.get(version.get("watch_id"), {})
+                factory = factory_by_id.get(version.get("factory_id"), {})
+                version_observations = observations_by_version.get(version.get("id"), [])
+                version_assessments = assessments_by_version.get(version.get("id"), [])
+                version_source_ids = {
+                    obs.get("evidence_source_id") for obs in version_observations
+                    if obs.get("evidence_source_id")
+                }
+                observation_dates = [
+                    str(obs.get("recorded_at")) for obs in version_observations
+                    if obs.get("recorded_at")
+                ]
+                assessment_dates = [
+                    str(assessment.get("assessed_at")) for assessment in version_assessments
+                    if assessment.get("assessed_at")
+                ]
+                evolution_rows.append({
+                    "Marca": watch.get("brand") or "",
+                    "Referência": watch.get("reference") or "Não informada",
+                    "Fábrica": factory.get("name") or "Não informada",
+                    "Versão exata": version.get("version_label") or "Não especificada",
+                    "Estado cadastrado": version.get("status") or "Não informado",
+                    "Criada no banco": version.get("created_at") or "",
+                    "Observação mais recente": max(observation_dates) if observation_dates else "",
+                    "Avaliação mais recente": max(assessment_dates) if assessment_dates else "",
+                    "Observações": len(version_observations),
+                    "Fontes distintas": len(version_source_ids),
+                    "Avaliações": len(version_assessments),
+                })
+            if evolution_rows:
+                evolution_rows.sort(
+                    key=lambda row: row["Observação mais recente"] or row["Criada no banco"] or "",
+                    reverse=True
+                )
+                st.dataframe(evolution_rows, use_container_width=True, hide_index=True)
+            else:
+                st.info("Ainda não há versões de fábrica cadastradas para acompanhar.")
+
+            st.markdown("### Comparação documental entre fábricas")
+            st.caption("Comparação restrita à mesma referência exata. Linhas com versões distintas permanecem separadas; volume documental não é nota de qualidade.")
+            comparison_by_watch = defaultdict(list)
+            for version in versions:
+                watch_id = version.get("watch_id")
+                if watch_id:
+                    comparison_by_watch[watch_id].append(version)
+            comparison_watch_rows = []
+            for watch_id, watch_versions in comparison_by_watch.items():
+                if len({version.get("factory_id") for version in watch_versions if version.get("factory_id")}) < 2:
+                    continue
+                watch = watch_by_id.get(watch_id, {})
+                for version in watch_versions:
+                    factory = factory_by_id.get(version.get("factory_id"), {})
+                    version_observations = observations_by_version.get(version.get("id"), [])
+                    version_source_ids = {
+                        obs.get("evidence_source_id") for obs in version_observations
+                        if obs.get("evidence_source_id")
+                    }
+                    comparison_watch_rows.append({
+                        "Marca": watch.get("brand") or "",
+                        "Referência exata": watch.get("reference") or "",
+                        "Fábrica": factory.get("name") or "Não informada",
+                        "Versão": version.get("version_label") or "Não especificada",
+                        "Observações": len(version_observations),
+                        "Fontes": len(version_source_ids),
+                        "Componentes documentados": len({
+                            obs.get("category") for obs in version_observations
+                            if obs.get("category")
+                        }),
+                        "Status cadastrado": version.get("status") or "Não informado",
+                    })
+            if comparison_watch_rows:
+                st.dataframe(comparison_watch_rows, use_container_width=True, hide_index=True)
+                st.caption("A tabela mostra cobertura documental comparável, não superioridade técnica. Confira datas, fontes, lotes e componentes antes de qualquer conclusão.")
+            else:
+                st.info("Não há referências exatas com duas ou mais fábricas cadastradas para comparação.")
+
+            st.markdown("### Prioridade de pesquisa por referência")
+            priority_rows = []
+            for watch in watches:
+                watch_id = watch.get("watch_id")
+                watch_versions = versions_by_watch.get(watch_id, [])
+                watch_observations = [
+                    obs for version in watch_versions
+                    for obs in observations_by_version.get(version.get("id"), [])
+                ]
+                source_ids = {
+                    obs.get("evidence_source_id") for obs in watch_observations
+                    if obs.get("evidence_source_id")
+                }
+                source_ids.update(
+                    link.get("evidence_source_id")
+                    for link in links_by_watch.get(watch_id, [])
+                    if link.get("evidence_source_id")
+                )
+                image_count = len(images_by_watch.get(watch_id, []))
+                missing = []
+                if not image_count:
+                    missing.append("imagem")
+                if not watch_versions:
+                    missing.append("fábrica/versão")
+                if not watch_observations:
+                    missing.append("evidência técnica")
+                if not source_ids:
+                    missing.append("fonte")
+                if not watch.get("movement"):
+                    missing.append("movimento")
+                if not watch.get("diameter"):
+                    missing.append("diâmetro")
+                if missing:
+                    priority_rows.append({
+                        "Marca": watch.get("brand") or "",
+                        "Modelo": watch.get("model") or "",
+                        "Referência": watch.get("reference") or "",
+                        "Lacunas": len(missing),
+                        "Prioridade sugerida": "Alta" if len(missing) >= 4 else "Média" if len(missing) >= 2 else "Baixa",
+                        "Itens a pesquisar": ", ".join(missing),
+                    })
+            priority_rows.sort(key=lambda row: (-row["Lacunas"], row["Marca"], row["Referência"]))
+            if priority_rows:
+                st.dataframe(priority_rows, use_container_width=True, hide_index=True)
+                st.caption("Prioridade é calculada somente pela quantidade de campos documentais ausentes; não altera classificação editorial.")
+            else:
+                st.success("Nenhuma lacuna nos campos usados para priorização.")
+
             st.markdown("### Descobertas recentes")
             discovery_rows = []
             for item in monitoring_discoveries[:100]:
