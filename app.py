@@ -2865,9 +2865,9 @@ if selected_brand:
                         if link.get("link_status") == "editorial_match"
                     ]
                     tier_sources_with_url = [
-                        source_by_id.get(obs.get("evidence_source_id"), {})
-                        for obs in tier_obs
-                        if (source_by_id.get(obs.get("evidence_source_id"), {}).get("url") or "").strip()
+                        source_by_id.get(link.get("evidence_source_id"), {})
+                        for link in tier_links
+                        if (source_by_id.get(link.get("evidence_source_id"), {}).get("url") or "").strip()
                     ]
                     if not tier_obs or not tier_links or not tier_sources_with_url:
                         tier_watch = watch_by_id.get(tier_watch_id, {})
@@ -2882,6 +2882,7 @@ if selected_brand:
                             "Evidências declaradas": tier_assessment.get("evidence_count"),
                             "Observações vinculadas": len(tier_obs),
                             "Vínculos editoriais": len(tier_links),
+                            "Fontes editoriais com URL": len(tier_sources_with_url),
                             "Avaliação": tier_assessment.get("assessor_notes") or "",
                             "Assessment ID": tier_assessment.get("id") or ""
                         })
