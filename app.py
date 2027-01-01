@@ -657,7 +657,11 @@ def assessment_scope_labels(assessment, version):
                               "identifies qf", "not vsf", "mismatch", "fábrica permanece",
                               "factory identity", "unverified")
     contradiction_terms = ("do not assess", "not assess as", "não classificar", "should not be assessed",
-                           "do not transfer", "does not cover", "not cover", "not listed")
+                           "do not transfer", "does not cover", "not cover", "not listed",
+                           "not considered super rep", "not considered nwbig",
+                           "neither zf nor m+", "remove unsupported super rep label",
+                           "do not assign super rep", "not assign super rep",
+                           "not a current recommendation", "not current guide")
     if any(term in text for term in family_terms):
         labels.append("Recomendação de família")
     if any(term in text for term in exact_uncertain_terms):
@@ -3044,7 +3048,11 @@ if selected_brand:
                                    "sufixo não confirmado", "não transferir", "not transfer",
                                    "do not assess", "not assess as", "não classificar",
                                    "not cover", "does not cover", "not listed",
-                                   "not confirmed for this exact", "factory attribution")
+                                   "not confirmed for this exact", "factory attribution",
+                                   "not considered super rep", "not considered nwbig",
+                                   "neither zf nor m+", "remove unsupported super rep label",
+                                   "do not assign super rep", "not assign super rep",
+                                   "not a current recommendation", "not current guide")
                     if not any(term in scope_text for term in scope_terms):
                         continue
                     scope_links = links_by_watch.get(scope_watch_id, [])
