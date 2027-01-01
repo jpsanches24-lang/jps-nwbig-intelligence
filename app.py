@@ -2805,7 +2805,10 @@ if selected_brand:
 
             st.markdown("### Integridade do catálogo e das evidências")
             st.caption("Diagnóstico somente de leitura. Nenhuma referência, fábrica, versão ou classificação é alterada automaticamente.")
-            version_groups = defaultdict(list)
+            if versions_error or sources_error or source_relationships_error:
+                st.warning("Diagnóstico parcial: não foi possível carregar todos os dados de versões, fontes e relações. " + str(versions_error or sources_error or source_relationships_error))
+            else:
+                version_groups = defaultdict(list)
             for version in versions:
                 version_key = (
                     version.get("factory_id"),
