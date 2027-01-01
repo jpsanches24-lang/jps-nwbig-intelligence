@@ -620,15 +620,21 @@ else:
             detail_images = images_by_watch.get(selected_reference, [])
             if detail_images:
                 st.markdown("### Galeria de imagens")
-                st.caption(f"{len(detail_images)} imagem(ns) cadastrada(s). A imagem principal é identificada quando houver essa marcação no cadastro.")
-                gallery_cols = st.columns(min(3, len(detail_images)))
-                for image_index, image_row in enumerate(detail_images):
+                st.caption(f"{len(detail_images)} imagem(ns) cadastrada(s). As imagens permanecem vinculadas exclusivamente a esta referência.")
+                primary_images = [row for row in detail_images if row.get("is_primary")]
+                secondary_images = [row for row in detail_images if not row.get("is_primary")]
+                ordered_images = primary_images + secondary_images
+                gallery_cols = st.columns(min(3, len(ordered_images)))
+                for image_index, image_row in enumerate(ordered_images):
                     with gallery_cols[image_index % len(gallery_cols)]:
-                        st.image(image_row["image_url"], use_container_width=True)
-                        if image_row.get("is_primary"):
-                            st.caption("Imagem principal")
-                        if image_row.get("source_url"):
-                            st.markdown(f"[Origem da imagem]({image_row['source_url']})")
+                        with st.container(border=True):
+                            st.image(image_row["image_url"], use_container_width=True)
+                            if image_row.get("is_primary"):
+                                st.caption("Imagem principal")
+                            elif image_index == 0:
+                                st.caption("Imagem cadastrada")
+                            if image_row.get("source_url"):
+                                st.markdown(f"[Consultar origem]({image_row['source_url']})")
             elif watch_images_error:
                 st.warning(f"Não foi possível carregar a galeria: {watch_images_error}")
             else:
