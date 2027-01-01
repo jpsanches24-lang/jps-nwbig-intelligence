@@ -681,6 +681,7 @@ else:
                         st.caption(" · ".join(version_meta))
                     if version.get("notes"):
                         st.write(version.get("notes"))
+
                     version_assessments = assessments_by_version.get(version.get("id"), [])
                     if version_assessments:
                         st.markdown("**Avaliações registradas**")
@@ -695,17 +696,66 @@ else:
                             st.markdown(f"- **{assessment.get('category') or 'Categoria não informada'}**" + (" · " + " · ".join(metrics) if metrics else ""))
                             if assessment.get("assessor_notes"):
                                 st.caption(assessment.get("assessor_notes"))
+
                     version_observations = observations_by_version.get(version.get("id"), [])
                     if version_observations:
-                        st.markdown("**Observações e publicações**")
+                        sentiment_groups = {
+                            "positive": [], "negative": [], "neutral": [], "mixed": [], "unclassified": []
+                        }
                         for observation in version_observations:
-                            source = source_by_id.get(observation.get("evidence_source_id"), {})
-                            source_label = source.get("author_or_community") or source.get("title") or source.get("source_name") or "Fonte não identificada"
-                            source_date = str(source.get("published_at") or source.get("captured_at") or "Data não informada")[:10]
-                            st.markdown(f"- **{source_label}** · {source_date} · {observation.get('category') or 'Categoria não informada'} · {observation.get('evidence_level') or 'nível não informado'}")
-                            st.write(observation.get("claim") or observation.get("observation") or "Sem descrição textual.")
-                            if source.get("url"):
-                                st.markdown(f"[Abrir publicação original]({source['url']})")
+                            sentiment = str(observation.get("sentiment") or "").strip().casefold()
+                            sentiment_groups.get(sentiment, sentiment_groups["unclassified"]).append(observation)
+
+                        st.markdown("**Balanço das observações**")
+                        sentiment_cols = st.columns(4)
+                        sentiment_cols[0].metric("Positivas", len(sentiment_groups["positive"]))
+                        sentiment_cols[1].metric("Negativas", len(sentiment_groups["negative"]))
+                        sentiment_cols[2].metric("Neutras", len(sentiment_groups["neutral"]))
+                        sentiment_cols[3].metric("Mistas / sem rótulo", len(sentiment_groups["mixed"]) + len(sentiment_groups["unclassified"]))
+
+                        category_sentiments = defaultdict(set)
+                        for observation in version_observations:
+                            category = observation.get("category") or "Categoria não informada"
+                            sentiment = str(observation.get("sentiment") or "").strip().casefold()
+                            if sentiment in ("positive", "negative", "neutral", "mixed"):
+                                category_sentiments[category].add(sentiment)
+                        conflicting_categories = [
+                            category for category, values in category_sentiments.items()
+                            if "positive" in values and "negative" in values
+                        ]
+                        if conflicting_categories:
+                            st.warning("Há registros positivos e negativos na mesma categoria: " + " · ".join(sorted(conflicting_categories)) + ". Isso indica evidências divergentes, não uma conclusão automática.")
+
+                        sentiment_labels = [
+                            ("positive", "Evidências positivas"),
+                            ("negative", "Evidências negativas"),
+                            ("neutral", "Registros neutros"),
+                            ("mixed", "Registros mistos"),
+                            ("unclassified", "Sem classificação de sentimento"),
+                        ]
+                        for sentiment_key, sentiment_title in sentiment_labels:
+                            group = sentiment_groups[sentiment_key]
+                            if not group:
+                                continue
+                            with st.expander(f"{sentiment_title} · {len(group)}", expanded=(sentiment_key == "negative" or bool(conflicting_categories))):
+                                for observation in group:
+                                    source = source_by_id.get(observation.get("evidence_source_id"), {})
+                                    source_label = source.get("author_or_community") or source.get("title") or source.get("source_name") or "Fonte não identificada"
+                                    published_date = str(source.get("published_at") or "Data não informada")[:10]
+                                    recorded_date = str(observation.get("recorded_at") or "Data não informada")[:10]
+                                    st.markdown(f"**{source_label}** · publicação: {published_date} · registro: {recorded_date}")
+                                    st.write(observation.get("claim") or observation.get("observation") or "Sem descrição textual.")
+                                    evidence_meta = [
+                                        str(observation.get("category") or "categoria não informada"),
+                                        str(observation.get("evidence_level") or "nível de evidência não informado")
+                                    ]
+                                    if source.get("audit_status"):
+                                        evidence_meta.append("auditoria: " + str(source.get("audit_status")))
+                                    if source.get("reliability_level"):
+                                        evidence_meta.append("confiabilidade cadastrada: " + str(source.get("reliability_level")))
+                                    st.caption(" · ".join(evidence_meta))
+                                    if source.get("url"):
+                                        st.markdown(f"[Abrir publicação original]({source['url']})")
                     else:
                         st.caption("Sem observações vinculadas a esta versão.")
             # Indicadores de cobertura documental da referência (não são notas de qualidade).
