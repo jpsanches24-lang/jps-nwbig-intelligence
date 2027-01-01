@@ -2960,7 +2960,10 @@ if selected_brand:
                     ]).casefold()
                     scope_terms = ("family-level", "family level", "nível de família", "por família",
                                    "referência exata não", "exact reference", "exact suffix",
-                                   "sufixo não confirmado", "não transferir", "not transfer")
+                                   "sufixo não confirmado", "não transferir", "not transfer",
+                                   "do not assess", "not assess as", "não classificar",
+                                   "not cover", "does not cover", "not listed",
+                                   "not confirmed for this exact", "factory attribution")
                     if not any(term in scope_text for term in scope_terms):
                         continue
                     scope_links = links_by_watch.get(scope_watch_id, [])
