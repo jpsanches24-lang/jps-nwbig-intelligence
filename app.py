@@ -2030,6 +2030,145 @@ if selected_brand:
             st.write(f"Duplicadas: {rel_counts['duplicate']} · Republicações: {rel_counts['repost']} · Mesma discussão: {rel_counts['same_discussion']} · Independentes confirmadas: {rel_counts['independent']} · Contextuais: {rel_counts['contextual']}")
             st.caption("Relações ainda não revisadas não entram nas contagens confirmadas.")
 
+        st.markdown("### Qualidade e consistência por marca")
+        st.caption("Indicadores de completude documental. Não são notas de qualidade dos relógios nem recomendações de compra.")
+        brand_quality = defaultdict(lambda: {
+            "references": 0, "with_images": 0, "with_sources": 0,
+            "with_observations": 0, "with_assessments": 0, "gaps": 0
+        })
+        for row in catalog_audit_rows:
+            brand_name = row["Marca"]
+            stats = brand_quality[brand_name]
+            stats["references"] += 1
+            stats["with_images"] += int(row["Imagens"] > 0)
+            stats["with_sources"] += int(row["Fontes"] > 0)
+            stats["with_observations"] += int(row["Observações"] > 0)
+            stats["with_assessments"] += int(row["Avaliações"] > 0)
+            stats["gaps"] += int(row["Lacunas"] != "Cobertura básica preenchida")
+        brand_rows = []
+        for brand_name, stats in sorted(brand_quality.items()):
+            brand_rows.append({
+                "Marca": brand_name,
+                "Referências": stats["references"],
+                "Com imagem": stats["with_images"],
+                "Com fontes": stats["with_sources"],
+                "Com observações": stats["with_observations"],
+                "Com avaliações": stats["with_assessments"],
+                "Referências com lacunas": stats["gaps"],
+            })
+        if brand_rows:
+            st.dataframe(brand_rows, use_container_width=True, hide_index=True)
+
+        st.markdown("### Evidências contraditórias para revisão")
+        conflict_rows = []
+        for version in versions:
+            version_observations = observations_by_version.get(version.get("id"), [])
+            by_category = defaultdict(set)
+            category_counts = defaultdict(lambda: {"positive": 0, "negative": 0, "neutral": 0, "mixed": 0})
+            for obs in version_observations:
+                category = obs.get("category") or "Categoria não informada"
+                sentiment = str(obs.get("sentiment") or "").strip().casefold()
+                if sentiment in category_counts[category]:
+                    category_counts[category][sentiment] += 1
+                    by_category[category].add(sentiment)
+            conflicted = [
+                category for category, values in by_category.items()
+                if "positive" in values and "negative" in values
+            ]
+            if conflicted:
+                watch = watch_by_id.get(version.get("watch_id"), {})
+                factory = factory_by_id.get(version.get("factory_id"), {})
+                for category in conflicted:
+                    counts = category_counts[category]
+                    conflict_rows.append({
+                        "Marca": watch.get("brand") or "",
+                        "Referência": watch.get("reference") or "",
+                        "Fábrica": factory.get("name") or "Não informada",
+                        "Versão exata": version.get("version_label") or "Não informada",
+                        "Componente": category,
+                        "Positivas": counts["positive"],
+                        "Negativas": counts["negative"],
+                        "Leitura editorial": "Evidências divergentes — revisar contexto, lote e data",
+                    })
+        if conflict_rows:
+            st.dataframe(conflict_rows, use_container_width=True, hide_index=True)
+            st.caption("Conflitos não são resolvidos automaticamente. Verifique se os relatos tratam da mesma geração, componente, lote e período.")
+        else:
+            st.info("Nenhum conflito positivo/negativo foi detectado nos sentimentos atualmente cadastrados.")
+
+        st.markdown("### Possíveis fontes repetidas")
+        url_groups = defaultdict(list)
+        for src in sources:
+            raw_url = str(src.get("url") or "").strip()
+            if not raw_url:
+                continue
+            try:
+                parsed = urlparse(raw_url)
+                normalized_url = (parsed.netloc.casefold() + parsed.path.rstrip("/")).casefold()
+                if parsed.query:
+                    normalized_url += "?" + parsed.query
+            except Exception:
+                normalized_url = raw_url.casefold().rstrip("/")
+            if normalized_url:
+                url_groups[normalized_url].append(src)
+        repeated_url_rows = []
+        for normalized_url, grouped_sources in url_groups.items():
+            if len(grouped_sources) < 2:
+                continue
+            repeated_url_rows.append({
+                "URL normalizada": normalized_url,
+                "Registros": len(grouped_sources),
+                "Títulos": " | ".join(str(src.get("title") or src.get("source_name") or "Sem título") for src in grouped_sources),
+                "IDs": " | ".join(str(src.get("id") or "") for src in grouped_sources),
+                "Revisão": "Possível duplicidade cadastral — confirmar manualmente",
+            })
+        if repeated_url_rows:
+            st.dataframe(repeated_url_rows, use_container_width=True, hide_index=True)
+            st.caption("URLs iguais ou equivalentes são apenas candidatas a duplicidade cadastral. Não são apagadas, fundidas nem classificadas automaticamente.")
+        else:
+            st.success("Nenhuma URL repetida foi encontrada entre os registros carregados.")
+
+        st.markdown("### Fontes sem vínculo documental")
+        isolated_source_rows = []
+        for src in sources:
+            source_id = src.get("id")
+            linked_to_watch = bool(links_by_source.get(source_id))
+            linked_to_observation = source_id in observation_source_ids
+            if not linked_to_watch and not linked_to_observation:
+                isolated_source_rows.append({
+                    "Fonte": src.get("title") or src.get("source_name") or "Sem título",
+                    "Comunidade/autoria": src.get("author_or_community") or "Não informada",
+                    "Auditoria": src.get("audit_status") or "not_checked",
+                    "Confiabilidade": src.get("reliability_level") or "unassessed",
+                    "URL": src.get("url") or "",
+                    "Ação editorial": "Identificar referência e contexto antes de atribuir",
+                })
+        if isolated_source_rows:
+            st.dataframe(isolated_source_rows, use_container_width=True, hide_index=True)
+        else:
+            st.success("Todas as fontes cadastradas têm ao menos um vínculo com referência ou observação.")
+
+        st.markdown("### Relações de fontes aguardando revisão")
+        if not source_relationships_error:
+            unreviewed_relationships = [
+                rel for rel in evidence_source_relationships
+                if rel.get("review_status") != "confirmed_editorial"
+            ]
+            pending_relation_rows = []
+            for rel in unreviewed_relationships:
+                source_a = source_by_id.get(rel.get("source_id"), {})
+                source_b = source_by_id.get(rel.get("related_source_id"), {})
+                pending_relation_rows.append({
+                    "Fonte A": source_a.get("title") or source_a.get("source_name") or str(rel.get("source_id") or ""),
+                    "Relação sugerida": rel.get("relationship_type") or "Não especificada",
+                    "Fonte B": source_b.get("title") or source_b.get("source_name") or str(rel.get("related_source_id") or ""),
+                    "Revisão": rel.get("review_status") or "Pendente",
+                })
+            if pending_relation_rows:
+                st.dataframe(pending_relation_rows, use_container_width=True, hide_index=True)
+            else:
+                st.caption("Não há relações pendentes cadastradas.")
+
         st.markdown("### Próximas prioridades de pesquisa")
         st.write("- Auditar as fontes pendentes e confirmar se o conteúdo corresponde à referência e ao componente.")
         st.write("- Registrar observações negativas e contraditórias com o mesmo rigor aplicado às positivas.")
