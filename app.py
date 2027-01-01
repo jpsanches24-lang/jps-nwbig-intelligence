@@ -2851,6 +2851,41 @@ if selected_brand:
                 q6.metric("Relatos únicos / não verificados", len(low_strength_observations))
                 st.caption("Ausência de observações não prova que uma versão seja incorreta. Relatos únicos e não verificados permanecem visíveis, mas não devem ser tratados como testes repetidos ou validação técnica.")
 
+                tier_catalog_differences = []
+                tier_dual_classifications = []
+                for tier_watch in watches:
+                    tier_watch_id = tier_watch.get("watch_id")
+                    dynamic_classification, _ = reference_intelligence_by_watch.get(tier_watch_id, ("Replica", None))
+                    dynamic_tiers = [label for label in ("NWBIG", "Super Rep") if label in dynamic_classification.split(" · ")]
+                    stored_classification = str(tier_watch.get("editorial_classification") or "").strip()
+                    if dynamic_tiers and stored_classification not in dynamic_tiers:
+                        tier_catalog_differences.append({
+                            "Marca": tier_watch.get("brand") or "",
+                            "Modelo": tier_watch.get("model") or "",
+                            "Referência": tier_watch.get("reference") or "",
+                            "Classificação calculada pelas avaliações": " · ".join(dynamic_tiers),
+                            "Campo editorial armazenado": stored_classification or "Não informado",
+                            "Watch ID": tier_watch_id or ""
+                        })
+                    if len(dynamic_tiers) > 1:
+                        tier_dual_classifications.append({
+                            "Marca": tier_watch.get("brand") or "",
+                            "Modelo": tier_watch.get("model") or "",
+                            "Referência": tier_watch.get("reference") or "",
+                            "Classificações comunitárias registradas": " · ".join(dynamic_tiers),
+                            "Nota": "A referência aparece nas duas abas; cada recomendação mantém sua própria fonte e fábrica."
+                        })
+                st.metric("Diferenças entre avaliações comunitárias e campo editorial armazenado", len(tier_catalog_differences))
+                if tier_catalog_differences:
+                    with st.expander("Conferir diferenças de classificação (sem alteração automática)", expanded=False):
+                        st.caption("A classificação exibida nas abas é calculada pelas avaliações NWBIG/Super Rep com evidência registrada. O campo editorial armazenado pode estar desatualizado; esta lista é diagnóstica e não altera dados.")
+                        st.dataframe(tier_catalog_differences, use_container_width=True, hide_index=True)
+                st.metric("Referências com menções em NWBIG e Super Rep", len(tier_dual_classifications))
+                if tier_dual_classifications:
+                    with st.expander("Ver referências com classificações comunitárias simultâneas", expanded=False):
+                        st.caption("Menções diferentes são preservadas em ambas as abas. Não representam necessariamente consenso nem uma classificação única.")
+                        st.dataframe(tier_dual_classifications, use_container_width=True, hide_index=True)
+
                 tier_assessment_gaps = []
                 for tier_assessment in assessments:
                     tier_category = str(tier_assessment.get("category") or "").strip().casefold().replace(" ", "_")
