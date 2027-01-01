@@ -639,6 +639,37 @@ reference_intelligence_by_watch = {
     for watch in watches
 }
 
+
+def assessment_scope_labels(assessment, version):
+    """Return explicit provenance/scope labels without changing community tiers."""
+    text = " ".join([
+        str(assessment.get("assessor_notes") or ""),
+        str(version.get("notes") or ""),
+        str(version.get("version_label") or "")
+    ]).casefold()
+    labels = []
+    family_terms = ("family-level", "family level", "family recommendation", "family guide",
+                    "nível de família", "por família", "guia comunitário", "guide-level")
+    exact_uncertain_terms = ("exact reference", "exact suffix", "referência exata não",
+                             "sufixo não confirmado", "não transferir", "not transfer",
+                             "not cover", "does not cover", "not listed", "not confirmed")
+    factory_conflict_terms = ("factory attribution", "attribution is resolved", "names vf, not zf",
+                              "identifies qf", "not vsf", "mismatch", "fábrica permanece",
+                              "factory identity", "unverified")
+    contradiction_terms = ("do not assess", "not assess as", "não classificar", "should not be assessed",
+                           "do not transfer", "does not cover", "not cover", "not listed")
+    if any(term in text for term in family_terms):
+        labels.append("Recomendação de família")
+    if any(term in text for term in exact_uncertain_terms):
+        labels.append("Referência/variante exata não confirmada")
+    if any(term in text for term in factory_conflict_terms):
+        labels.append("Atribuição de fábrica contestada ou não verificada")
+    if any(term in text for term in contradiction_terms):
+        labels.append("Ressalva incompatível com a avaliação — revisão editorial necessária")
+    if not labels:
+        labels.append("Escopo da recomendação não detalhado")
+    return labels
+
 # Navegação principal por marca → modelo → referência.
 # A página inicial começa apenas com os wordmarks das marcas.
 if "jps_selected_brand" not in st.session_state:
@@ -1232,6 +1263,8 @@ else:
                                         if assessment.get("confidence") is not None:
                                             assessment_bits.append(f"confiança {float(assessment['confidence']):.2f}")
                                         st.markdown(f"- **Avaliação {category}**" + (" · " + " · ".join(assessment_bits) if assessment_bits else ""))
+                                        scope_labels = assessment_scope_labels(assessment, version)
+                                        st.caption(" · ".join(scope_labels))
                                         if assessment.get("assessor_notes"):
                                             st.caption(assessment.get("assessor_notes"))
 
@@ -1383,6 +1416,8 @@ if selected_brand:
                             details.append(f"nota {float(assessment['score']):.1f}/10")
                         suffix = " · " + " · ".join(details) if details else ""
                         st.markdown(f"- **Anotação {tier} — {factory_name}** · {version_label}{suffix}")
+                        scope_version = version_by_id.get(version_id, {})
+                        st.caption(" · ".join(assessment_scope_labels(assessment, scope_version)))
                         if assessment.get("assessor_notes"):
                             st.caption(assessment.get("assessor_notes"))
                         linked_source_available = any(
