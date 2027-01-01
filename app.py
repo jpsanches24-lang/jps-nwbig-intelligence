@@ -166,6 +166,7 @@ def fetch_all_tables():
         "monitoring_targets": ("monitoring_targets", "feed_label.asc", 1000),
         "monitoring_runs": ("monitoring_runs", "started_at.desc", 20),
         "monitoring_discoveries": ("monitoring_discoveries", "created_at.desc", 1000),
+        "editorial_history": ("editorial_classification_history", "changed_at.desc", 1000),
     }
 
     def load_one(item):
@@ -222,6 +223,7 @@ genuine_prices = _data["genuine_prices"]
 monitoring_targets = _data["monitoring_targets"]
 monitoring_runs = _data["monitoring_runs"]
 monitoring_discoveries = _data["monitoring_discoveries"]
+editorial_history = _data["editorial_history"]
 
 catalog_error = _errors["watches"]
 watch_images_error = _errors["watch_images"]
@@ -238,6 +240,7 @@ prices_error = _errors["genuine_prices"]
 monitoring_targets_error = _errors["monitoring_targets"]
 monitoring_runs_error = _errors["monitoring_runs"]
 monitoring_discoveries_error = _errors["monitoring_discoveries"]
+editorial_history_error = _errors["editorial_history"]
 
 if catalog_error:
     st.error(f"Não foi possível carregar o catálogo: {catalog_error}")
@@ -2455,10 +2458,33 @@ if selected_brand:
                     st.dataframe(activity_rows[:200], use_container_width=True, hide_index=True)
 
             st.markdown("### Histórico de classificação editorial")
-            st.info(
-                "A base atual guarda a classificação editorial vigente em watch_references, mas não possui uma tabela de histórico de alterações com valor anterior, novo valor, autor e justificativa. "
-                "Por isso, não é possível reconstruir mudanças passadas com segurança. Este painel não inventa histórico nem altera classificações."
-            )
+            st.caption("Registro automático de alterações futuras em classificação, confiança, nota e justificativa. O histórico começa na ativação do gatilho; alterações anteriores não podem ser reconstruídas retroativamente.")
+            if editorial_history_error:
+                st.error("Não foi possível carregar o histórico editorial: " + str(editorial_history_error))
+            else:
+                history_rows = []
+                for entry in editorial_history:
+                    watch = watch_by_id.get(entry.get("watch_id"), {})
+                    history_rows.append({
+                        "Data da alteração": entry.get("changed_at") or "",
+                        "Marca": watch.get("brand") or "",
+                        "Referência": watch.get("reference") or "Referência não localizada",
+                        "Classificação anterior": entry.get("previous_classification") or "Não definida",
+                        "Nova classificação": entry.get("new_classification") or "Não definida",
+                        "Confiança anterior": entry.get("previous_confidence") or "",
+                        "Nova confiança": entry.get("new_confidence") or "",
+                        "Justificativa anterior": entry.get("previous_rationale") or "",
+                        "Nova justificativa": entry.get("new_rationale") or "",
+                        "Nota anterior": entry.get("previous_note") or "",
+                        "Nova nota": entry.get("new_note") or "",
+                        "Papel de origem": entry.get("actor_role") or "Não identificado",
+                        "Ator ID": entry.get("actor_id") or "Não identificado",
+                    })
+                if history_rows:
+                    st.metric("Alterações registradas", len(history_rows))
+                    st.dataframe(history_rows, use_container_width=True, hide_index=True)
+                else:
+                    st.info("Nenhuma alteração editorial foi registrada desde a ativação do histórico. O estado atual do catálogo foi preservado.")
 
             st.markdown("### Descobertas recentes")
             discovery_rows = []
