@@ -2805,8 +2805,8 @@ if selected_brand:
 
             st.markdown("### Integridade do catálogo e das evidências")
             st.caption("Diagnóstico somente de leitura. Nenhuma referência, fábrica, versão ou classificação é alterada automaticamente.")
-            if versions_error or sources_error or source_relationships_error:
-                st.warning("Diagnóstico parcial: não foi possível carregar todos os dados de versões, fontes e relações. " + str(versions_error or sources_error or source_relationships_error))
+            if versions_error or observations_error or assessments_error or sources_error or source_relationships_error:
+                st.warning("Diagnóstico parcial: não foi possível carregar todos os dados de versões, observações, avaliações, fontes e relações. " + str(versions_error or observations_error or assessments_error or sources_error or source_relationships_error))
             else:
                 version_groups = defaultdict(list)
                 for version in versions:
@@ -2828,10 +2828,28 @@ if selected_brand:
                     rel for rel in evidence_source_relationships
                     if rel.get("review_status") not in ("confirmed_editorial", "rejected_editorial")
                 ]
+                versions_without_observations = [
+                    version for version in versions
+                    if not observations_by_version.get(version.get("id"))
+                ]
+                versions_without_any_detail = [
+                    version for version in versions
+                    if not observations_by_version.get(version.get("id"))
+                    and not assessments_by_version.get(version.get("id"))
+                ]
+                low_strength_observations = [
+                    observation for observation in observations
+                    if observation.get("evidence_level") in ("single_report", "unverified")
+                ]
                 q1, q2, q3 = st.columns(3)
                 q1.metric("Grupos de versões duplicadas", len(duplicate_version_groups))
                 q2.metric("Fontes sem URL", len(missing_source_urls))
-                q3.metric("Relações sem revisão final", len(unreviewed_source_links))
+                q3.metric("Relações entre fontes sem revisão final", len(unreviewed_source_links))
+                q4, q5, q6 = st.columns(3)
+                q4.metric("Versões sem observações", len(versions_without_observations))
+                q5.metric("Versões sem observação nem avaliação", len(versions_without_any_detail))
+                q6.metric("Relatos únicos / não verificados", len(low_strength_observations))
+                st.caption("Ausência de observações não prova que uma versão seja incorreta. Relatos únicos e não verificados permanecem visíveis, mas não devem ser tratados como testes repetidos ou validação técnica.")
 
                 if duplicate_version_groups:
                     duplicate_rows = []
