@@ -2964,11 +2964,18 @@ if selected_brand:
                         source for source in version_sources
                         if (source.get("url") or "").strip()
                     ]
+                    watch_editorial_links = [
+                        link for link in links_by_watch.get(tier_watch_id, [])
+                        if link.get("link_status") == "editorial_match"
+                    ]
                     editorial_link_source_ids = {
                         link.get("evidence_source_id")
-                        for link in links_by_watch.get(tier_watch_id, [])
-                        if link.get("link_status") == "editorial_match"
-                        and link.get("evidence_source_id")
+                        for link in watch_editorial_links
+                        if link.get("evidence_source_id")
+                    }
+                    watch_editorial_sources_with_url = {
+                        source_id for source_id in editorial_link_source_ids
+                        if (source_by_id.get(source_id, {}).get("url") or "").strip()
                     }
                     exact_source_matches = [
                         source_id for source_id in version_source_ids
@@ -2983,8 +2990,10 @@ if selected_brand:
                             or not exact_source_matches_with_url):
                         tier_watch = watch_by_id.get(tier_watch_id, {})
                         tier_factory = factory_by_id.get(tier_version.get("factory_id"), {})
-                        if not tier_obs:
-                            trace_status = "Sem observação vinculada à versão exata"
+                        if not tier_obs and watch_editorial_sources_with_url:
+                            trace_status = "Menção editorial ligada à referência; sem observação técnica da versão exata"
+                        elif not tier_obs:
+                            trace_status = "Sem observação vinculada à versão exata e sem fonte editorial com URL"
                         elif not version_sources_with_url:
                             trace_status = "Observação da versão sem fonte com URL"
                         elif not exact_source_matches_with_url:
@@ -3002,6 +3011,8 @@ if selected_brand:
                             "Observações vinculadas à versão": len(tier_obs),
                             "Fontes distintas vinculadas à versão": len(version_source_ids),
                             "Fontes da versão com URL": len(version_sources_with_url),
+                            "Fontes editoriais da referência (qualquer fábrica/versão)": len(editorial_link_source_ids),
+                            "Fontes editoriais da referência com URL": len(watch_editorial_sources_with_url),
                             "Fontes também vinculadas editorialmente à referência": len(exact_source_matches),
                             "Fontes coincidentes com URL": len(exact_source_matches_with_url),
                             "Diagnóstico": trace_status,
