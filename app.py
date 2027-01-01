@@ -758,6 +758,39 @@ else:
                         st.caption(link.get("relevance_note"))
                     if source.get("url"):
                         st.markdown(f"[Abrir publicação]({source['url']})")
+
+            if detail_observations:
+                st.markdown("### Linha do tempo das evidências por versão")
+                st.caption("Registros abaixo estão vinculados às versões/fábricas cadastradas para esta referência. A data da observação e a data da publicação são mantidas distintas.")
+                timeline_items = []
+                for observation in detail_observations:
+                    source = source_by_id.get(observation.get("evidence_source_id"), {})
+                    version = version_by_id.get(observation.get("factory_model_version_id"), {})
+                    factory = factory_by_id.get(version.get("factory_id"), {})
+                    timeline_items.append((str(observation.get("recorded_at") or source.get("published_at") or source.get("captured_at") or ""), observation, source, version, factory))
+                timeline_items.sort(key=lambda item: item[0], reverse=True)
+                for _, observation, source, version, factory in timeline_items:
+                    source_label = source.get("author_or_community") or source.get("title") or source.get("source_name") or "Fonte não identificada"
+                    published = str(source.get("published_at") or "não informada")[:10]
+                    recorded = str(observation.get("recorded_at") or "não informada")[:10]
+                    heading = f"{factory.get('name') or 'Fábrica não informada'} · {version.get('version_label') or 'versão não especificada'}"
+                    with st.container(border=True):
+                        st.markdown(f"**{heading}**")
+                        st.caption(f"{source_label} · publicação: {published} · registro: {recorded}")
+                        st.write(observation.get("claim") or observation.get("observation") or "Sem descrição textual.")
+                        meta = [
+                            str(observation.get("category") or "categoria não informada"),
+                            str(observation.get("evidence_level") or "nível de evidência não informado"),
+                            str(observation.get("sentiment") or "sentimento não informado")
+                        ]
+                        if source.get("audit_status"):
+                            meta.append("auditoria: " + str(source.get("audit_status")))
+                        st.caption(" · ".join(meta))
+                        if source.get("url"):
+                            st.markdown(f"[Consultar fonte original]({source['url']})")
+            else:
+                st.caption("Ainda não há observações vinculadas às versões desta referência para compor uma linha do tempo.")
+
         else:
             model_watches = [w for w in brand_watches if (w.get("model") or "Modelo não especificado") == selected_model]
             if st.button("← Voltar aos modelos", key="back_models"):
