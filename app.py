@@ -766,9 +766,9 @@ else:
                             st.caption("Sem evidências verificadas suficientes para destacar uma fábrica neste resumo")
                         st.caption("Este resumo destaca apenas fábricas com observações verificadas e fontes acessíveis; não substitui a lista completa de fábricas e recomendações exibida nos detalhes. Ausência de destaque não é avaliação negativa.")
                         if st.button("Abrir ficha completa", key=f"open_reference_{watch.get('watch_id')}", use_container_width=True):
-                        st.session_state["jps_selected_reference"] = watch.get("watch_id")
-                        st.rerun()
-                    with st.expander("Ficha técnica e descrição"):
+                            st.session_state["jps_selected_reference"] = watch.get("watch_id")
+                            st.rerun()
+                        with st.expander("Ficha técnica e descrição"):
                             st.write(watch.get("description") or "Descrição técnica ainda não cadastrada.")
                             detail_rows = [
                                 ("Coleção", watch.get("collection")),
