@@ -1,7 +1,7 @@
 -- Automatic, append-only audit trail for editorial classification changes.
 create table if not exists public.editorial_classification_history (
   id uuid primary key default gen_random_uuid(),
-  watch_id uuid not null references public.watch_references(id) on delete cascade,
+  watch_id uuid not null references public.watch_references(id) on delete restrict,
   previous_classification text,
   new_classification text,
   previous_confidence text,
