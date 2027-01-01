@@ -633,22 +633,30 @@ else:
                 st.warning(f"Não foi possível carregar a galeria: {watch_images_error}")
             else:
                 st.caption("Ainda não há imagens adicionais cadastradas para esta referência.")
-            st.markdown("### Especificações")
-            spec_rows = [
+            st.markdown("### Ficha técnica")
+            st.caption("Dados de referência disponíveis no catálogo. Campos sem cadastro não são preenchidos por inferência.")
+            core_specs = [
                 ("Coleção", detail_watch.get("collection")),
                 ("Movimento", detail_watch.get("movement")),
                 ("Diâmetro", detail_watch.get("diameter_mm")),
                 ("Dimensões da caixa", detail_watch.get("case_dimensions")),
+            ]
+            production_specs = [
                 ("Ano de lançamento", detail_watch.get("release_year")),
                 ("Início da produção", detail_watch.get("production_start_year")),
                 ("Fim da produção", detail_watch.get("production_end_year")),
                 ("Situação de produção", detail_watch.get("production_status")),
             ]
-            populated_specs = [{"Especificação": label, "Dados": value} for label, value in spec_rows if value not in (None, "")]
-            if populated_specs:
-                st.dataframe(populated_specs, use_container_width=True, hide_index=True)
-            else:
-                st.info("As especificações técnicas ainda não foram preenchidas.")
+            def render_spec_group(title, entries):
+                st.markdown(f"**{title}**")
+                cols = st.columns(4)
+                for idx, (label, value) in enumerate(entries):
+                    with cols[idx % 4]:
+                        with st.container(border=True):
+                            st.caption(label)
+                            st.markdown(f"**{value if value not in (None, '') else 'Não informado'}**")
+            render_spec_group("Características principais", core_specs)
+            render_spec_group("Histórico de produção", production_specs)
             st.markdown("### Fábricas, versões e evidências")
             detail_versions = versions_by_watch.get(selected_reference, [])
             if not detail_versions:
