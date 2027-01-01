@@ -668,6 +668,78 @@ else:
                             if detail_value not in (None, ""):
                                 st.markdown(f"- **{detail_label}:** {detail_value}")
 
+                        st.markdown("---")
+                        st.markdown("**Histórico de fábricas e evidências**")
+                        reference_versions = versions_by_watch.get(watch.get("watch_id"), [])
+                        if not reference_versions:
+                            st.caption("Nenhuma associação de fábrica/versão cadastrada para esta referência.")
+                        for version in reference_versions:
+                            factory = factory_by_id.get(version.get("factory_id"), {})
+                            factory_name = factory.get("name") or "Fábrica não informada"
+                            version_label = version.get("version_label") or "Versão não especificada"
+                            association_notes = version.get("notes")
+                            st.markdown(f"**{factory_name}** · {version_label}")
+                            metadata = []
+                            if version.get("status"):
+                                metadata.append(f"status: {version.get('status')}")
+                            if factory.get("identity_confidence"):
+                                metadata.append(f"identidade: {factory.get('identity_confidence')}")
+                            if metadata:
+                                st.caption(" · ".join(metadata))
+                            if association_notes:
+                                st.caption(association_notes)
+
+                            version_assessments = assessments_by_version.get(version.get("id"), [])
+                            if version_assessments:
+                                for assessment in version_assessments:
+                                    category = assessment.get("category") or "Categoria não informada"
+                                    assessment_bits = []
+                                    if assessment.get("evidence_count") is not None:
+                                        assessment_bits.append(f"{assessment.get('evidence_count')} evidência(s)")
+                                    if assessment.get("score") is not None:
+                                        assessment_bits.append(f"nota {float(assessment['score']):.1f}/10")
+                                    if assessment.get("confidence") is not None:
+                                        assessment_bits.append(f"confiança {float(assessment['confidence']):.2f}")
+                                    st.markdown(f"- **Avaliação {category}**" + (" · " + " · ".join(assessment_bits) if assessment_bits else ""))
+                                    if assessment.get("assessor_notes"):
+                                        st.caption(assessment.get("assessor_notes"))
+
+                            version_observations = observations_by_version.get(version.get("id"), [])
+                            if version_observations:
+                                for observation in version_observations:
+                                    source = source_by_id.get(observation.get("evidence_source_id"), {})
+                                    claim = observation.get("claim") or observation.get("observation") or "Observação sem descrição textual."
+                                    source_name = source.get("author_or_community") or source.get("title") or source.get("source_name") or "Fonte não identificada"
+                                    source_date = str(source.get("published_at") or source.get("captured_at") or "Data não informada")[:10]
+                                    evidence_meta = " · ".join(str(value) for value in (observation.get("category"), observation.get("evidence_level"), observation.get("sentiment")) if value)
+                                    st.markdown(f"- {source_name} · {source_date}" + (f" · {evidence_meta}" if evidence_meta else ""))
+                                    st.caption(claim)
+                                    if source.get("url"):
+                                        st.markdown(f"[Abrir publicação original]({source['url']})")
+                            else:
+                                st.caption("Sem observações vinculadas a esta versão.")
+
+                        direct_sources = []
+                        direct_seen = set()
+                        for link in links_by_watch.get(watch.get("watch_id"), []):
+                            source = source_by_id.get(link.get("evidence_source_id"), {})
+                            source_key = source_dedup_key(source)
+                            if source_key in direct_seen or not (source.get("url") or source.get("title") or source.get("source_name")):
+                                continue
+                            direct_seen.add(source_key)
+                            direct_sources.append((link, source))
+                        if direct_sources:
+                            st.markdown("**Fontes relacionadas à referência (contexto geral)**")
+                            st.caption("Estas fontes estão ligadas à referência, mas não são atribuídas automaticamente a uma fábrica.")
+                            for link, source in direct_sources:
+                                source_name = source.get("author_or_community") or source.get("title") or source.get("source_name") or "Fonte"
+                                source_date = str(source.get("published_at") or source.get("captured_at") or "Data não informada")[:10]
+                                st.markdown(f"- {source_name} · {source_date} · {link.get('link_status') or 'status não informado'}")
+                                if link.get("relevance_note"):
+                                    st.caption(link.get("relevance_note"))
+                                if source.get("url"):
+                                    st.markdown(f"[Abrir fonte]({source['url']})")
+
 if selected_brand:
     # Renderização sob demanda: somente a seção selecionada é construída.
     st.markdown("### Classificações principais")
