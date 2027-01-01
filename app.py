@@ -2803,5 +2803,70 @@ if selected_brand:
             else:
                 st.success("Não há descobertas automáticas aguardando revisão.")
 
+            st.markdown("### Integridade do catálogo e das evidências")
+            st.caption("Diagnóstico somente de leitura. Nenhuma referência, fábrica, versão ou classificação é alterada automaticamente.")
+            version_groups = defaultdict(list)
+            for version in versions:
+                version_key = (
+                    version.get("factory_id"),
+                    version.get("watch_id"),
+                    (version.get("version_label") or "").strip().casefold()
+                )
+                version_groups[version_key].append(version)
+            duplicate_version_groups = [
+                group for group in version_groups.values()
+                if len(group) > 1
+            ]
+            missing_source_urls = [
+                source for source in sources
+                if not (source.get("url") or "").strip()
+            ]
+            unreviewed_source_links = [
+                rel for rel in evidence_source_relationships
+                if rel.get("review_status") not in ("confirmed_editorial", "rejected_editorial")
+            ]
+            q1, q2, q3 = st.columns(3)
+            q1.metric("Grupos de versões duplicadas", len(duplicate_version_groups))
+            q2.metric("Fontes sem URL", len(missing_source_urls))
+            q3.metric("Relações sem revisão final", len(unreviewed_source_links))
+
+            if duplicate_version_groups:
+                duplicate_rows = []
+                for group in duplicate_version_groups:
+                    first = group[0]
+                    watch = watch_by_id.get(first.get("watch_id"), {})
+                    factory = factory_by_id.get(first.get("factory_id"), {})
+                    duplicate_rows.append({
+                        "Fábrica": factory.get("name", "Não identificada"),
+                        "Referência": watch.get("reference", "Não identificada"),
+                        "Versão": first.get("version_label") or "Sem rótulo",
+                        "Registros": len(group),
+                        "IDs": ", ".join(str(row.get("id")) for row in group)
+                    })
+                with st.expander("Ver possíveis duplicidades de versões", expanded=True):
+                    st.dataframe(duplicate_rows, use_container_width=True, hide_index=True)
+                    st.warning("Conferir histórico e vínculos antes de consolidar. Nenhum registro foi removido.")
+            if missing_source_urls:
+                with st.expander("Ver fontes sem URL", expanded=False):
+                    st.dataframe([{
+                        "Tipo": source.get("source_type"),
+                        "Título": source.get("title"),
+                        "Comunidade/autor": source.get("author_or_community"),
+                        "Auditoria": source.get("audit_status"),
+                        "Confiabilidade": source.get("reliability_level")
+                    } for source in missing_source_urls[:100]], use_container_width=True, hide_index=True)
+                    st.caption("Fontes sem URL podem ser registros internos ou importações incompletas; precisam de conferência antes de serem consideradas rastreáveis.")
+            if unreviewed_source_links:
+                with st.expander("Ver relações entre fontes pendentes de revisão", expanded=False):
+                    st.dataframe([{
+                        "Origem": source_by_id.get(rel.get("source_id"), {}).get("title", rel.get("source_id")),
+                        "Relacionada": source_by_id.get(rel.get("related_source_id"), {}).get("title", rel.get("related_source_id")),
+                        "Relação": rel.get("relationship_type"),
+                        "Status": rel.get("review_status"),
+                        "Justificativa": rel.get("rationale") or ""
+                    } for rel in unreviewed_source_links[:100]], use_container_width=True, hide_index=True)
+            if not duplicate_version_groups and not missing_source_urls and not unreviewed_source_links:
+                st.success("Nenhum problema de integridade identificado nas verificações disponíveis.")
+
     st.divider()
     st.caption("JPS NWBIG Intelligence · Pesquisa independente · Avaliações sujeitas a evidências e atualização")
