@@ -2859,12 +2859,29 @@ if selected_brand:
                     dynamic_tiers = [label for label in ("NWBIG", "Super Rep") if label in dynamic_classification.split(" · ")]
                     stored_classification = str(tier_watch.get("editorial_classification") or "").strip()
                     if dynamic_tiers and stored_classification not in dynamic_tiers:
+                        tier_factories = []
+                        tier_assessment_notes = []
+                        tier_version_labels = []
+                        for tier_version in versions_by_watch.get(tier_watch_id, []):
+                            tier_factory = factory_by_id.get(tier_version.get("factory_id"), {})
+                            for tier_assessment in assessments_by_version.get(tier_version.get("id"), []):
+                                tier_category = str(tier_assessment.get("category") or "").strip().casefold().replace(" ", "_")
+                                if tier_category not in ("nwbig", "super_rep") or int(tier_assessment.get("evidence_count") or 0) < 1:
+                                    continue
+                                tier_label = "NWBIG" if tier_category == "nwbig" else "Super Rep"
+                                tier_factories.append(f"{tier_label}: {tier_factory.get('name') or 'Não identificada'}")
+                                tier_version_labels.append(tier_version.get("version_label") or "Versão não especificada")
+                                if tier_assessment.get("assessor_notes"):
+                                    tier_assessment_notes.append(str(tier_assessment.get("assessor_notes")))
                         tier_catalog_differences.append({
                             "Marca": tier_watch.get("brand") or "",
                             "Modelo": tier_watch.get("model") or "",
                             "Referência": tier_watch.get("reference") or "",
                             "Classificação calculada pelas avaliações": " · ".join(dynamic_tiers),
                             "Campo editorial armazenado": stored_classification or "Não informado",
+                            "Fábrica(s) da avaliação": " | ".join(dict.fromkeys(tier_factories)),
+                            "Versão(ões) cadastradas": " | ".join(dict.fromkeys(tier_version_labels)),
+                            "Ressalvas registradas": " | ".join(dict.fromkeys(tier_assessment_notes)),
                             "Watch ID": tier_watch_id or ""
                         })
                     if len(dynamic_tiers) > 1:
