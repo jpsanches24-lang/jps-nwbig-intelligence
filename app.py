@@ -163,6 +163,31 @@ def editorial_auth_headers(token=None):
         "Content-Type": "application/json",
     }
 
+def editorial_refresh_session():
+    refresh_token = st.session_state.get("editorial_refresh_token")
+    if not refresh_token:
+        editorial_logout()
+        return False
+    try:
+        response = requests.post(
+            f"{SUPABASE_URL}/auth/v1/token",
+            params={"grant_type": "refresh_token"},
+            headers={"apikey": SUPABASE_KEY, "Content-Type": "application/json"},
+            json={"refresh_token": refresh_token},
+            timeout=10,
+        )
+        if response.status_code != 200:
+            editorial_logout()
+            return False
+        data = response.json()
+        st.session_state.editorial_access_token = data.get("access_token")
+        st.session_state.editorial_refresh_token = data.get("refresh_token")
+        st.session_state.editorial_expires_at = time.time() + int(data.get("expires_in", 3600)) - 60
+        return bool(st.session_state.editorial_access_token and st.session_state.editorial_refresh_token)
+    except requests.RequestException:
+        editorial_logout()
+        return False
+
 def editorial_logout():
     token = st.session_state.get("editorial_access_token")
     if token:
@@ -232,6 +257,11 @@ with st.sidebar.expander("🔐 Acesso editorial", expanded=False):
                             st.rerun()
             except requests.RequestException as exc:
                 st.error(f"Falha de conexão com o serviço de autenticação: {exc}")
+
+# Renova a sessão antes de consultar/gravar dados editoriais; tokens expirados
+# não devem deixar a interface aparentar que o editor continua autenticado.
+if st.session_state.get("editorial_access_token") and time.time() >= st.session_state.get("editorial_expires_at", 0):
+    editorial_refresh_session()
 
 editorial_decisions = []
 editorial_decisions_error = None
