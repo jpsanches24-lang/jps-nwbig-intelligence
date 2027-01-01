@@ -146,6 +146,111 @@ HEADERS = {
     "Accept-Profile": "public",
 }
 
+# Acesso editorial opcional: o catálogo continua público e somente usuários
+# autenticados e incluídos na allowlist podem consultar/gravar decisões.
+if "editorial_access_token" not in st.session_state:
+    st.session_state.editorial_access_token = None
+    st.session_state.editorial_refresh_token = None
+    st.session_state.editorial_user = None
+    st.session_state.editorial_email = None
+
+def editorial_auth_headers(token=None):
+    access_token = token or st.session_state.get("editorial_access_token")
+    return {
+        "apikey": SUPABASE_KEY,
+        "Authorization": f"Bearer {access_token}",
+        "Accept-Profile": "public",
+        "Content-Type": "application/json",
+    }
+
+def editorial_logout():
+    token = st.session_state.get("editorial_access_token")
+    if token:
+        try:
+            requests.post(
+                f"{SUPABASE_URL}/auth/v1/logout",
+                headers=editorial_auth_headers(token),
+                timeout=8,
+            )
+        except requests.RequestException:
+            pass
+    st.session_state.editorial_access_token = None
+    st.session_state.editorial_refresh_token = None
+    st.session_state.editorial_user = None
+    st.session_state.editorial_email = None
+
+with st.sidebar.expander("🔐 Acesso editorial", expanded=False):
+    if st.session_state.get("editorial_access_token") and st.session_state.get("editorial_email"):
+        st.success(f"Sessão editorial: {st.session_state.editorial_email}")
+        if st.button("Encerrar sessão editorial", key="editorial_logout"):
+            editorial_logout()
+            st.rerun()
+    else:
+        with st.form("editorial_login_form"):
+            editorial_login_email = st.text_input("E-mail", key="editorial_login_email")
+            editorial_login_password = st.text_input("Senha", type="password", key="editorial_login_password")
+            editorial_login_submit = st.form_submit_button("Entrar")
+        if editorial_login_submit:
+            try:
+                login_response = requests.post(
+                    f"{SUPABASE_URL}/auth/v1/token",
+                    params={"grant_type": "password"},
+                    headers={"apikey": SUPABASE_KEY, "Content-Type": "application/json"},
+                    json={"email": editorial_login_email.strip().lower(), "password": editorial_login_password},
+                    timeout=12,
+                )
+                if login_response.status_code != 200:
+                    st.error("Não foi possível autenticar. Confira o e-mail e a senha.")
+                else:
+                    login_data = login_response.json()
+                    access_token = login_data.get("access_token")
+                    user_response = requests.get(
+                        f"{SUPABASE_URL}/auth/v1/user",
+                        headers=editorial_auth_headers(access_token),
+                        timeout=8,
+                    )
+                    user_data = user_response.json() if user_response.status_code == 200 else {}
+                    verified_email = str(user_data.get("email") or "").strip().lower()
+                    if not verified_email:
+                        st.error("O Supabase não retornou uma identidade válida para esta sessão.")
+                    else:
+                        allow_response = requests.get(
+                            f"{BASE_URL}/editorial_editors",
+                            headers=editorial_auth_headers(access_token),
+                            params={"select": "email,enabled", "email": f"eq.{verified_email}", "limit": 1},
+                            timeout=8,
+                        )
+                        allow_rows = allow_response.json() if allow_response.status_code == 200 else []
+                        if not allow_rows:
+                            st.error("Conta autenticada, mas sem autorização editorial. Solicite inclusão na lista de editores.")
+                        else:
+                            st.session_state.editorial_access_token = access_token
+                            st.session_state.editorial_refresh_token = login_data.get("refresh_token")
+                            st.session_state.editorial_user = user_data.get("id")
+                            st.session_state.editorial_email = verified_email
+                            st.success("Acesso editorial autorizado.")
+                            st.rerun()
+            except requests.RequestException as exc:
+                st.error(f"Falha de conexão com o serviço de autenticação: {exc}")
+
+editorial_decisions = []
+editorial_decisions_error = None
+if st.session_state.get("editorial_access_token"):
+    try:
+        decisions_response = requests.get(
+            f"{BASE_URL}/editorial_review_decisions",
+            headers=editorial_auth_headers(),
+            params={"select": "*", "order": "reviewed_at.desc", "limit": 1000},
+            timeout=10,
+        )
+        if decisions_response.status_code == 200:
+            editorial_decisions = decisions_response.json()
+        else:
+            editorial_decisions_error = f"{decisions_response.status_code}: {decisions_response.text[:250]}"
+    except requests.RequestException as exc:
+        editorial_decisions_error = str(exc)
+
+
 @st.cache_data(ttl=900, show_spinner=False)
 def fetch_all_tables():
     # Consultas independentes em paralelo: reduz a espera inicial e em cada
@@ -2538,7 +2643,95 @@ if selected_brand:
                 st.caption("Exibindo até 200 itens mais recentes após os filtros. A fila considera as até 1.000 descobertas recentes carregadas pelo aplicativo.")
             else:
                 st.info("Nenhuma descoberta corresponde aos filtros selecionados.")
-            st.warning("Ações de aprovar, rejeitar ou alterar classificação não estão habilitadas nesta fila. A conexão atual do aplicativo usa leitura pública; habilitar gravação sem autenticação editorial seria inseguro.")
+
+            # Decisões editoriais são append-only: não alteram o status da descoberta
+            # nem a classificação NWBIG/Super Rep da referência.
+            decision_labels = {
+                "accepted_as_relevant": "Aceita como relevante",
+                "rejected_not_relevant": "Rejeitada como não relevante",
+                "needs_more_context": "Exige mais contexto",
+                "duplicate": "Duplicata",
+            }
+            latest_decision_by_discovery = {}
+            for decision_row in editorial_decisions:
+                latest_decision_by_discovery.setdefault(decision_row.get("discovery_id"), decision_row)
+
+            if editorial_decisions_error:
+                st.warning("Não foi possível carregar o histórico de decisões: " + editorial_decisions_error)
+
+            if st.session_state.get("editorial_access_token") and review_queue_rows:
+                st.markdown("#### Registrar decisão editorial")
+                st.caption("Apenas editores autenticados e autorizados podem registrar decisões. Cada envio cria um novo registro auditável; decisões anteriores não são sobrescritas.")
+                item_by_label = {}
+                for item in monitoring_discoveries:
+                    watch = watch_by_id.get(item.get("watch_id"), {})
+                    source = source_by_id.get(item.get("evidence_source_id"), {})
+                    title = item.get("title") or source.get("title") or "Sem título"
+                    ref = watch.get("reference") or "Sem referência exata"
+                    brand = watch.get("brand") or "Marca não identificada"
+                    label = f"{brand} · {ref} · {title[:90]} · {str(item.get('id') or '')[:8]}"
+                    item_by_label[label] = item
+                selected_review_label = st.selectbox(
+                    "Descoberta a revisar",
+                    list(item_by_label.keys()),
+                    key="editorial_selected_discovery"
+                )
+                selected_review_item = item_by_label[selected_review_label]
+                previous_decision = latest_decision_by_discovery.get(selected_review_item.get("id"))
+                if previous_decision:
+                    st.info(
+                        "Última decisão: "
+                        + decision_labels.get(previous_decision.get("decision"), previous_decision.get("decision", ""))
+                        + " · "
+                        + str(previous_decision.get("reviewed_at") or "")
+                    )
+                    st.caption("Justificativa anterior: " + str(previous_decision.get("rationale") or ""))
+                with st.form("editorial_decision_form"):
+                    chosen_decision = st.selectbox(
+                        "Decisão",
+                        options=list(decision_labels.keys()),
+                        format_func=lambda value: decision_labels[value],
+                    )
+                    decision_rationale = st.text_area(
+                        "Justificativa (mínimo de 10 caracteres)",
+                        max_chars=3000,
+                    )
+                    save_decision = st.form_submit_button("Registrar decisão")
+                if save_decision:
+                    if len(decision_rationale.strip()) < 10:
+                        st.error("Escreva uma justificativa com pelo menos 10 caracteres.")
+                    else:
+                        decision_payload = {
+                            "discovery_id": selected_review_item.get("id"),
+                            "watch_id": selected_review_item.get("watch_id"),
+                            "evidence_source_id": selected_review_item.get("evidence_source_id"),
+                            "decision": chosen_decision,
+                            "rationale": decision_rationale.strip(),
+                        }
+                        try:
+                            save_response = requests.post(
+                                f"{BASE_URL}/editorial_review_decisions",
+                                headers={
+                                    **editorial_auth_headers(),
+                                    "Prefer": "return=representation",
+                                },
+                                json=decision_payload,
+                                timeout=12,
+                            )
+                            if save_response.status_code in (200, 201):
+                                st.success("Decisão registrada no histórico editorial.")
+                                st.rerun()
+                            else:
+                                st.error(
+                                    "A decisão não foi gravada. "
+                                    + f"Resposta do Supabase ({save_response.status_code}): "
+                                    + save_response.text[:350]
+                                )
+                        except requests.RequestException as exc:
+                            st.error("Falha ao gravar a decisão: " + str(exc))
+            elif not st.session_state.get("editorial_access_token"):
+                st.info("Entre pelo painel 'Acesso editorial' na barra lateral para registrar e consultar decisões. A navegação pública permanece disponível.")
+
 
             st.markdown("### Descobertas recentes")
             discovery_rows = []
