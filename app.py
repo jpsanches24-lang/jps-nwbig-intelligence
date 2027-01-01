@@ -2851,6 +2851,46 @@ if selected_brand:
                 q6.metric("Relatos únicos / não verificados", len(low_strength_observations))
                 st.caption("Ausência de observações não prova que uma versão seja incorreta. Relatos únicos e não verificados permanecem visíveis, mas não devem ser tratados como testes repetidos ou validação técnica.")
 
+                tier_assessment_gaps = []
+                for tier_assessment in assessments:
+                    tier_category = str(tier_assessment.get("category") or "").strip().casefold().replace(" ", "_")
+                    if tier_category not in ("nwbig", "super_rep") or int(tier_assessment.get("evidence_count") or 0) < 1:
+                        continue
+                    tier_version = version_by_id.get(tier_assessment.get("factory_model_version_id"), {})
+                    tier_watch_id = tier_version.get("watch_id")
+                    tier_version_id = tier_version.get("id")
+                    tier_obs = observations_by_version.get(tier_version_id, [])
+                    tier_links = [
+                        link for link in links_by_watch.get(tier_watch_id, [])
+                        if link.get("link_status") == "editorial_match"
+                    ]
+                    tier_sources_with_url = [
+                        source_by_id.get(obs.get("evidence_source_id"), {})
+                        for obs in tier_obs
+                        if (source_by_id.get(obs.get("evidence_source_id"), {}).get("url") or "").strip()
+                    ]
+                    if not tier_obs or not tier_links or not tier_sources_with_url:
+                        tier_watch = watch_by_id.get(tier_watch_id, {})
+                        tier_factory = factory_by_id.get(tier_version.get("factory_id"), {})
+                        tier_assessment_gaps.append({
+                            "Classificação": "NWBIG" if tier_category == "nwbig" else "Super Rep",
+                            "Marca": tier_watch.get("brand") or "",
+                            "Modelo": tier_watch.get("model") or "",
+                            "Referência exata": tier_watch.get("reference") or "",
+                            "Fábrica": tier_factory.get("name") or "Não identificada",
+                            "Versão": tier_version.get("version_label") or "",
+                            "Evidências declaradas": tier_assessment.get("evidence_count"),
+                            "Observações vinculadas": len(tier_obs),
+                            "Vínculos editoriais": len(tier_links),
+                            "Avaliação": tier_assessment.get("assessor_notes") or "",
+                            "Assessment ID": tier_assessment.get("id") or ""
+                        })
+                st.metric("Avaliações NWBIG/Super Rep com rastreabilidade incompleta", len(tier_assessment_gaps))
+                if tier_assessment_gaps:
+                    with st.expander("Auditar avaliações NWBIG/Super Rep sem trilha completa", expanded=False):
+                        st.caption("A classificação permanece visível conforme a regra editorial. Esta lista apenas sinaliza que a trilha de evidência precisa ser completada ou conferida; não rebaixa nem remove recomendações comunitárias.")
+                        st.dataframe(tier_assessment_gaps, use_container_width=True, hide_index=True)
+
                 if versions_without_any_detail:
                     coverage_gap_rows = []
                     for gap_version in versions_without_any_detail:
