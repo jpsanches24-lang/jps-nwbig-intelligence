@@ -2365,6 +2365,99 @@ if selected_brand:
             else:
                 st.success("Nenhuma lacuna nos campos usados para priorização.")
 
+            st.markdown("### Distribuição das descobertas")
+            discovery_status_labels = {
+                "linked_needs_review": "Vinculadas — revisar",
+                "duplicate": "Duplicatas detectadas",
+                "no_exact_reference_match": "Sem correspondência exata",
+                "excluded_clean": "Excluídas pelo filtro",
+                "invalid_entry": "Entrada inválida",
+                "error": "Erro de processamento",
+            }
+            discovery_status_counts = defaultdict(int)
+            discovery_brand_counts = defaultdict(lambda: defaultdict(int))
+            for discovery in monitoring_discoveries:
+                status_key = discovery.get("discovery_status") or "sem_status"
+                discovery_status_counts[status_key] += 1
+                watch = watch_by_id.get(discovery.get("watch_id"), {})
+                brand_key = watch.get("brand") or "Referência não localizada"
+                discovery_brand_counts[brand_key][status_key] += 1
+            discovery_metric_cols = st.columns(3)
+            discovery_metric_cols[0].metric("Total carregado", len(monitoring_discoveries))
+            discovery_metric_cols[1].metric("Vinculadas para revisão", discovery_status_counts["linked_needs_review"])
+            discovery_metric_cols[2].metric("Sem correspondência exata", discovery_status_counts["no_exact_reference_match"])
+            discovery_status_rows = [
+                {"Estado": discovery_status_labels.get(status, status), "Quantidade": count}
+                for status, count in sorted(discovery_status_counts.items(), key=lambda item: (-item[1], item[0]))
+            ]
+            if discovery_status_rows:
+                st.dataframe(discovery_status_rows, use_container_width=True, hide_index=True)
+            discovery_brand_rows = []
+            for brand_name, counts in sorted(discovery_brand_counts.items()):
+                discovery_brand_rows.append({
+                    "Marca": brand_name,
+                    "Para revisar": counts.get("linked_needs_review", 0),
+                    "Duplicatas": counts.get("duplicate", 0),
+                    "Sem correspondência exata": counts.get("no_exact_reference_match", 0),
+                    "Excluídas": counts.get("excluded_clean", 0),
+                    "Inválidas/erros": counts.get("invalid_entry", 0) + counts.get("error", 0),
+                })
+            if discovery_brand_rows:
+                with st.expander("Distribuição por marca", expanded=False):
+                    st.dataframe(discovery_brand_rows, use_container_width=True, hide_index=True)
+
+            st.markdown("### Vínculos de fontes que exigem revisão")
+            review_link_rows = []
+            for link in watch_evidence_links:
+                link_status = link.get("link_status")
+                if link_status not in ("needs_review", "disputed"):
+                    continue
+                watch = watch_by_id.get(link.get("watch_id"), {})
+                source = source_by_id.get(link.get("evidence_source_id"), {})
+                review_link_rows.append({
+                    "Marca": watch.get("brand") or "",
+                    "Referência": watch.get("reference") or "Não localizada",
+                    "Fonte": source.get("title") or source.get("source_name") or "Sem título",
+                    "Comunidade/autoria": source.get("author_or_community") or "",
+                    "Vínculo": link_status,
+                    "Auditoria da fonte": source.get("audit_status") or "not_checked",
+                    "Nota": link.get("relevance_note") or "",
+                    "URL": source.get("url") or "",
+                })
+            if review_link_rows:
+                st.caption(f"{len(review_link_rows)} vínculo(s) marcados para revisão ou contestados. Isso não altera a classificação editorial da referência.")
+                st.dataframe(review_link_rows, use_container_width=True, hide_index=True)
+            else:
+                st.success("Nenhum vínculo de fonte está marcado como needs_review ou disputed.")
+
+            st.markdown("### Atividade recente do monitoramento")
+            activity_rows = []
+            for item in monitoring_discoveries:
+                watch = watch_by_id.get(item.get("watch_id"), {})
+                target = next((candidate for candidate in monitoring_targets if candidate.get("id") == item.get("target_id")), {})
+                source = source_by_id.get(item.get("evidence_source_id"), {})
+                activity_rows.append({
+                    "Data de detecção": item.get("created_at") or "",
+                    "Data de publicação": item.get("published_at") or "",
+                    "Marca": watch.get("brand") or "",
+                    "Referência": watch.get("reference") or "Não localizada",
+                    "Feed": target.get("feed_label") or "Feed não identificado",
+                    "Estado": discovery_status_labels.get(item.get("discovery_status"), item.get("discovery_status") or "Sem estado"),
+                    "Título": item.get("title") or "",
+                    "Fonte cadastrada": source.get("title") or "",
+                    "URL descoberta": item.get("discovered_url") or "",
+                })
+            activity_rows.sort(key=lambda row: row["Data de detecção"], reverse=True)
+            if activity_rows:
+                with st.expander("Abrir linha do tempo de atividade (até 200 registros mais recentes)", expanded=False):
+                    st.dataframe(activity_rows[:200], use_container_width=True, hide_index=True)
+
+            st.markdown("### Histórico de classificação editorial")
+            st.info(
+                "A base atual guarda a classificação editorial vigente em watch_references, mas não possui uma tabela de histórico de alterações com valor anterior, novo valor, autor e justificativa. "
+                "Por isso, não é possível reconstruir mudanças passadas com segurança. Este painel não inventa histórico nem altera classificações."
+            )
+
             st.markdown("### Descobertas recentes")
             discovery_rows = []
             for item in monitoring_discoveries[:100]:
