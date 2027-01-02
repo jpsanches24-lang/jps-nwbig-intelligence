@@ -126,8 +126,8 @@ st.markdown("""
     </div>
   </div>
   <div class="jps-edition"><span class="jps-motto">Know More.<br>Buy Better.</span><span class="jps-edition-meta">Research platform<br>Vol. 01 · 2026</span></div>
-  <div class="jps-title">JPS <span>NWBIG</span> INTELLIGENCE</div>
-  <div class="jps-subtitle">NWBIG · Super Replicas · Genuine Market Intelligence</div>
+  <div class="jps-title">JPS <span>WATCH</span> INTELLIGENCE</div>
+  <div class="jps-subtitle">NWBIG · SUPER REP · RÉPLICA · INTELIGÊNCIA DE MERCADO</div>
   <div class="jps-rule"></div>
 </div>
 """, unsafe_allow_html=True)
@@ -693,7 +693,9 @@ div[class*='st-key-brand_'] button {min-height:104px; display:flex; align-items:
  border-radius:8px; padding:16px 10px; text-align:center; color:#e8d7b5;
  font-family:'Cormorant Garamond',Georgia,serif; font-size:21px; letter-spacing:1.2px;
  box-shadow:inset 0 0 22px rgba(190,151,82,.035);}
-.brand-caption {color:#918878;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;text-align:center;margin-top:5px}
+.brand-caption {color:#918878;font-size:9px;letter-spacing:1.1px;text-transform:uppercase;text-align:center;margin-top:9px;line-height:1.5}
+.brand-wordmark {min-height:72px;display:flex;align-items:center;justify-content:center;text-align:center;color:#e8d7b5;font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(17px,1.7vw,25px);font-weight:500;letter-spacing:1.1px;line-height:1.15;padding:8px 2px;text-transform:uppercase}
+div[class*='st-key-brand_'] button {min-height:42px!important;font-size:11px!important;letter-spacing:1px!important;text-transform:uppercase}
 .model-tile {background:linear-gradient(145deg,#1d1e20,#111214);border:1px solid #39352d;border-radius:7px;padding:10px 12px}
 .reference-tile {background:#171819;border:1px solid #39352d;border-radius:7px;padding:12px}
 </style>
@@ -704,11 +706,11 @@ selected_model = st.session_state.get("jps_selected_model")
 selected_reference = st.session_state.get("jps_selected_reference")
 
 if not selected_brand:
-    st.markdown("## Selecione uma maison")
-    st.caption(f"{len(brand_names)} maisons · escolha uma marca para acessar seu catálogo")
+    st.markdown("## Explore por maison")
+    st.caption(f"{len(brand_names)} maisons no catálogo · selecione uma para abrir modelos e referências")
     brand_search = st.text_input(
         "Buscar marca",
-        placeholder="Digite o nome de uma marca (opcional)",
+        placeholder="Buscar maison...",
         key="jps_brand_search",
         label_visibility="collapsed",
     )
@@ -716,21 +718,23 @@ if not selected_brand:
         brand for brand in brand_names
         if brand_search.strip().casefold() in brand.casefold()
     ] if brand_search.strip() else brand_names
-    brand_cols = st.columns(3)
-    for idx, brand in enumerate(visible_brands):
-        with brand_cols[idx % 3]:
-            with st.container(border=True):
-                if st.button(brand, key=f"brand_{idx}", use_container_width=True):
-                    st.session_state["jps_selected_brand"] = brand
-                    st.session_state["jps_selected_model"] = None
-                    st.session_state["jps_selected_reference"] = None
-                    st.rerun()
-                st.markdown(
-                    f"<div class='brand-caption'>{brand_counts[brand]} referências</div>",
-                    unsafe_allow_html=True,
-                )
-    if not visible_brands:
-        st.info("Nenhuma marca encontrada com esse nome.")
+    if visible_brands:
+        brand_cols = st.columns(4)
+        for idx, brand in enumerate(visible_brands):
+            with brand_cols[idx % 4]:
+                with st.container(border=True):
+                    st.markdown(
+                        f"<div class='brand-wordmark'>{brand}</div>"
+                        f"<div class='brand-caption'>{brand_counts[brand]} referências no acervo</div>",
+                        unsafe_allow_html=True,
+                    )
+                    if st.button("Explorar maison  →", key=f"brand_{idx}", use_container_width=True):
+                        st.session_state["jps_selected_brand"] = brand
+                        st.session_state["jps_selected_model"] = None
+                        st.session_state["jps_selected_reference"] = None
+                        st.rerun()
+    else:
+        st.info("Nenhuma maison encontrada com esse nome.")
 else:
     nav_back, nav_path = st.columns([1, 5])
     with nav_back:
